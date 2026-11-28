@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { X, Send, Loader2, Paperclip, FileText, ChevronDown, LayoutTemplate, Maximize2, Minimize2, Clock } from "lucide-react";
-import { applyVariables } from "@/lib/gmail-variables";
+import { renderTemplates, findUnresolvedPlaceholders, hasTarget } from "@/lib/template-variables";
 import { apiFetch } from "@/lib/api-client";
 import RichTextEditor, { RichTextEditorHandle } from "@/components/gmail/RichTextEditor";
 
@@ -54,6 +54,10 @@ interface GmailComposeModalProps {
   senderName?: string;
   contactId?: string;
   leadId?: string;
+  /** LeadContact being e-mailed (lead page contact list) — templates use their name. */
+  leadContactId?: string;
+  /** Who is actually addressed when it is not the record's contact (e.g. replying to an inbound e-mail). */
+  recipientName?: string;
   organizationId?: string;
   partnerId?: string;
   dealId?: string;
@@ -77,6 +81,8 @@ export default function GmailComposeModal({
   senderName,
   contactId,
   leadId,
+  leadContactId,
+  recipientName,
   organizationId,
   partnerId,
   dealId,
@@ -104,6 +110,8 @@ export default function GmailComposeModal({
   const [scheduling, setScheduling] = useState(false);
   const [scheduled, setScheduled] = useState(false);
   const editorRef = useRef<RichTextEditorHandle>(null);
+  const [applyingTemplate, setApplyingTemplate] = useState(false);
+  const templateRequestRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Carrega aliases e templates ao abrir o modal
@@ -127,16 +135,44 @@ export default function GmailComposeModal({
       .catch(() => {});
   }, [token]);
 
-  function applyTemplate(template: TemplateOption) {
-    const values = {
-      nome: name,
-      email: to,
-      empresa: companyName ?? "",
-      usuario: senderName ?? "",
-    };
-    setSubject(applyVariables(template.subject, values));
-    editorRef.current?.setHTML(applyVariables(template.body, values));
+  // Fill {{variables}} from the linked record (lead/contact/org/partner). The
+  // caller's props only fill what the record lacks; the "to" address always
+  // wins for {{email}}. The body is HTML, so values are escaped server-side.
+  async function applyTemplate(template: TemplateOption) {
     setShowTemplates(false);
+    setApplyingTemplate(true);
+    const requestId = ++templateRequestRef.current;
+    const target = { leadId, leadContactId, contactId, organizationId, partnerId };
+    const common = {
+      ...target,
+      channel: "email" as const,
+      recipientName,
+      overrides: { email: to },
+      fallback: { nome: hasTarget(target) ? undefined : name, empresa: companyName, usuario: senderName },
+    };
+    try {
+      const [[renderedSubject], [renderedBody]] = await Promise.all([
+        renderTemplates(token, [template.subject], { ...common, format: "text" }),
+        renderTemplates(token, [template.body], { ...common, format: "html" }),
+      ]);
+      if (requestId !== templateRequestRef.current) return;
+      setSubject(renderedSubject.text);
+      editorRef.current?.setHTML(renderedBody.text);
+      setError(null);
+    } catch {
+      if (requestId !== templateRequestRef.current) return;
+      setSubject(template.subject);
+      editorRef.current?.setHTML(template.body);
+      setError("Não foi possível preencher as variáveis do template — complete manualmente.");
+    } finally {
+      if (requestId === templateRequestRef.current) setApplyingTemplate(false);
+    }
+  }
+
+  /** Error message when {{variables}} are still in the subject/body, else null. */
+  function pendingVariablesError(): string | null {
+    const pending = findUnresolvedPlaceholders(`${subject} ${editorRef.current?.getHTML() ?? ""}`);
+    return pending.length ? `Complete antes de enviar: ${pending.join(", ")}` : null;
   }
 
   async function handleFilesSelected(e: React.ChangeEvent<HTMLInputElement>) {
@@ -184,9 +220,16 @@ export default function GmailComposeModal({
   }
 
   async function handleSend() {
+    if (applyingTemplate) return;
     const bodyEmpty = editorRef.current?.isEmpty() ?? true;
     if (!subject.trim() || bodyEmpty) {
       setError("Preencha o assunto e o corpo do e-mail.");
+      return;
+    }
+
+    const pendingError = pendingVariablesError();
+    if (pendingError) {
+      setError(pendingError);
       return;
     }
 
@@ -250,9 +293,15 @@ export default function GmailComposeModal({
   }
 
   async function handleSchedule() {
+    if (applyingTemplate) return;
     const bodyEmpty = editorRef.current?.isEmpty() ?? true;
     if (!subject.trim() || bodyEmpty) {
       setError("Preencha o assunto e o corpo do e-mail.");
+      return;
+    }
+    const pendingError = pendingVariablesError();
+    if (pendingError) {
+      setError(pendingError);
       return;
     }
     if (aliases.length > 0 && !fromEmail) {
@@ -497,7 +546,7 @@ export default function GmailComposeModal({
           <div className="flex items-center gap-2">
             <button
               onClick={handleSend}
-              disabled={sending || sent || scheduling || scheduled}
+              disabled={sending || sent || scheduling || scheduled || applyingTemplate}
               className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
             >
               {sending ? (
@@ -521,7 +570,7 @@ export default function GmailComposeModal({
                     setScheduleAt(toDatetimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
                   }
                 }}
-                disabled={sending || sent || scheduling || scheduled}
+                disabled={sending || sent || scheduling || scheduled || applyingTemplate}
                 className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-2 text-sm text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors disabled:opacity-50"
               >
                 {scheduling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clock className="h-4 w-4" />}

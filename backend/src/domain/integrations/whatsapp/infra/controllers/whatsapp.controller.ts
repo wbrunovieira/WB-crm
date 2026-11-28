@@ -14,6 +14,7 @@ import {
   ForbiddenException,
   NotFoundException,
   UnauthorizedException,
+  HttpException,
   Res,
   UseInterceptors,
   UploadedFile,
@@ -35,6 +36,11 @@ import { GetWhatsAppTemplatesUseCase, CreateWhatsAppTemplateUseCase, UpdateWhats
 import { GetWhatsAppMessageByIdUseCase } from "@/domain/integrations/whatsapp/application/use-cases/get-whatsapp-message-by-id.use-case";
 import { BatchCheckWhatsAppUseCase, BatchCheckWhatsAppResult } from "@/domain/integrations/whatsapp/application/use-cases/batch-check-whatsapp.use-case";
 import { GetLeadSourceGroupsUseCase } from "@/domain/leads/application/use-cases/get-lead-source-groups.use-case";
+
+// Validation errors are 400 (the agent/admin can fix the text); permission errors stay 401.
+function templateError(err: Error): HttpException {
+  return err.name === "InvalidTemplateError" ? new BadRequestException(err.message) : new UnauthorizedException(err.message);
+}
 
 interface SendMessageBody {
   to: string;
@@ -292,7 +298,7 @@ export class WhatsAppController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const result = await this.createTemplate.execute({ ...body, requesterRole: user.role ?? "sdr" });
-    if (result.isLeft()) throw new UnauthorizedException(result.value.message);
+    if (result.isLeft()) throw templateError(result.value);
     return result.value.template;
   }
 
@@ -305,7 +311,7 @@ export class WhatsAppController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const result = await this.updateTemplate.execute({ id, ...body, requesterRole: user.role ?? "sdr" });
-    if (result.isLeft()) throw new UnauthorizedException(result.value.message);
+    if (result.isLeft()) throw templateError(result.value);
     return result.value.template;
   }
 

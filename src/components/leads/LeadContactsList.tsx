@@ -154,7 +154,7 @@ function ContactDetailModal({
               </div>
               {contact.email && (
                 <div className="flex items-center gap-1">
-                  <GmailButton to={contact.email} name={contact.name} leadId={leadId} variant="icon" />
+                  <GmailButton to={contact.email} name={contact.name} leadId={leadId} leadContactId={contact.id} variant="icon" />
                   <CopyButton value={contact.email} />
                 </div>
               )}
@@ -229,6 +229,7 @@ function ContactDetailModal({
                     to={contact.whatsapp}
                     name={contact.name}
                     leadId={leadId}
+                    leadContactId={contact.id}
                     variant="icon"
                   />
                   <CopyButton value={contact.whatsapp} />

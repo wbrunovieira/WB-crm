@@ -15,6 +15,7 @@ interface GmailButtonProps {
   senderName?: string;
   contactId?: string;
   leadId?: string;
+  leadContactId?: string;
   organizationId?: string;
   dealId?: string;
   partnerId?: string;
@@ -28,6 +29,7 @@ export default function GmailButton({
   senderName,
   contactId,
   leadId,
+  leadContactId,
   organizationId,
   dealId,
   partnerId,
@@ -53,6 +55,7 @@ export default function GmailButton({
             senderName={senderName}
             contactId={contactId}
             leadId={leadId}
+            leadContactId={leadContactId}
             partnerId={partnerId}
             organizationId={organizationId}
             dealId={dealId}
@@ -80,6 +83,7 @@ export default function GmailButton({
           senderName={senderName}
           contactId={contactId}
           leadId={leadId}
+            leadContactId={leadContactId}
           partnerId={partnerId}
           organizationId={organizationId}
           dealId={dealId}

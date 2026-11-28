@@ -1,6 +1,19 @@
 import { Injectable } from "@nestjs/common";
-import { Either, right } from "@/core/either";
+import { Either, left, right } from "@/core/either";
 import { GmailTemplatesRepository, GmailTemplateRecord } from "../repositories/gmail-templates.repository";
+import { validateTemplateText, formatValidationErrors } from "@/domain/templates/enterprise/template-validation";
+
+export class InvalidGmailTemplateError extends Error { name = "InvalidGmailTemplateError"; }
+
+/** Rejects "[Cidade]"-style placeholders and unknown {{keys}} in subject/body. */
+function checkTexts(...texts: (string | undefined)[]): InvalidGmailTemplateError | null {
+  for (const text of texts) {
+    if (text === undefined) continue;
+    const result = validateTemplateText(text, "email");
+    if (!result.valid) return new InvalidGmailTemplateError(formatValidationErrors(result));
+  }
+  return null;
+}
 
 @Injectable()
 export class GetGmailTemplatesUseCase {
@@ -16,7 +29,9 @@ export class GetGmailTemplatesUseCase {
 export class CreateGmailTemplateUseCase {
   constructor(private readonly repo: GmailTemplatesRepository) {}
 
-  async execute(input: { name: string; subject: string; body: string; category?: string }): Promise<Either<never, { template: GmailTemplateRecord }>> {
+  async execute(input: { name: string; subject: string; body: string; category?: string }): Promise<Either<InvalidGmailTemplateError, { template: GmailTemplateRecord }>> {
+    const invalid = checkTexts(input.subject, input.body);
+    if (invalid) return left(invalid);
     const template = await this.repo.create(input);
     return right({ template });
   }
@@ -26,7 +41,9 @@ export class CreateGmailTemplateUseCase {
 export class UpdateGmailTemplateUseCase {
   constructor(private readonly repo: GmailTemplatesRepository) {}
 
-  async execute(input: { id: string; name?: string; subject?: string; body?: string; category?: string; active?: boolean }): Promise<Either<never, { template: GmailTemplateRecord }>> {
+  async execute(input: { id: string; name?: string; subject?: string; body?: string; category?: string; active?: boolean }): Promise<Either<InvalidGmailTemplateError, { template: GmailTemplateRecord }>> {
+    const invalid = checkTexts(input.subject, input.body);
+    if (invalid) return left(invalid);
     const { id, ...data } = input;
     const template = await this.repo.update(id, data);
     return right({ template });

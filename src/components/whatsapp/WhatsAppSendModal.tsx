@@ -7,6 +7,7 @@ import { X, Send, Loader2, Smile, Paperclip, FileText, ChevronDown, ChevronUp, M
 import { toast } from "sonner";
 import { useSession } from "next-auth/react";
 import { apiFetch, BACKEND_URL } from "@/lib/api-client";
+import { renderTemplates, findUnresolvedPlaceholders, hasTarget } from "@/lib/template-variables";
 
 // ---------------------------------------------------------------------------
 // Emoji picker (curado — sem dependência externa)
@@ -129,6 +130,8 @@ interface WhatsAppSendModalProps {
   name: string;
   onClose: () => void;
   leadId?: string;
+  /** LeadContact being messaged (lead page contact list) — templates use their name. */
+  leadContactId?: string;
   contactId?: string;
   organizationId?: string;
   partnerId?: string;
@@ -138,7 +141,7 @@ interface WhatsAppSendModalProps {
 // Modal principal
 // ---------------------------------------------------------------------------
 
-export default function WhatsAppSendModal({ to, name, onClose, leadId, contactId, organizationId, partnerId }: WhatsAppSendModalProps) {
+export default function WhatsAppSendModal({ to, name, onClose, leadId, leadContactId, contactId, organizationId, partnerId }: WhatsAppSendModalProps) {
   const router = useRouter();
   const { data: session } = useSession();
   const token = session?.user?.accessToken ?? "";
@@ -170,6 +173,8 @@ export default function WhatsAppSendModal({ to, name, onClose, leadId, contactId
   const [showTemplates, setShowTemplates] = useState(false);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [templatesLoaded, setTemplatesLoaded] = useState(false);
+  const [applyingTemplate, setApplyingTemplate] = useState(false);
+  const templateRequestRef = useRef(0);
 
   useEffect(() => { textareaRef.current?.focus(); }, []);
 
@@ -224,10 +229,36 @@ export default function WhatsAppSendModal({ to, name, onClose, leadId, contactId
     setShowEmoji(false);
   }
 
-  function applyTemplate(t: Template) {
-    setText(t.text);
+  // Fill {{variables}} with the record's data. Variables without a value stay as
+  // {{key}} in the text and block sending until edited (see pendingVariables).
+  async function applyTemplate(t: Template) {
     setShowTemplates(false);
-    setTimeout(() => textareaRef.current?.focus(), 50);
+    setApplyingTemplate(true);
+    // Picking another template before this one returns must not be overwritten by the stale response.
+    const requestId = ++templateRequestRef.current;
+    try {
+      const target = { leadId, leadContactId, contactId, organizationId, partnerId };
+      const [rendered] = await renderTemplates(token, [t.text], {
+        ...target,
+        channel: "whatsapp",
+        // Without a record the only thing we know is the header name/number.
+        fallback: hasTarget(target) ? { telefone: to } : { nome: name, telefone: to },
+      });
+      if (requestId !== templateRequestRef.current) return;
+      setText(rendered.text);
+      if (rendered.missing.length || rendered.unknown.length) {
+        toast.warning("Alguns campos não foram preenchidos automaticamente — complete antes de enviar.");
+      }
+    } catch {
+      if (requestId !== templateRequestRef.current) return;
+      setText(t.text);
+      toast.error("Não foi possível preencher as variáveis do template — complete manualmente.");
+    } finally {
+      if (requestId === templateRequestRef.current) {
+        setApplyingTemplate(false);
+        setTimeout(() => textareaRef.current?.focus(), 50);
+      }
+    }
   }
 
   // Selecionar arquivo
@@ -317,6 +348,10 @@ export default function WhatsAppSendModal({ to, name, onClose, leadId, contactId
   async function handleSend() {
     const trimmed = text.trim();
     if (!trimmed && !attachment && !audioBlob) return;
+    if (!audioBlob && findUnresolvedPlaceholders(trimmed).length > 0) {
+      toast.error("Substitua os campos entre {{ }} antes de enviar.");
+      return;
+    }
 
     setSending(true);
     try {
@@ -399,7 +434,9 @@ export default function WhatsAppSendModal({ to, name, onClose, leadId, contactId
   }
 
   const isRecordingActive = recordingState === "recording" || recordingState === "requesting";
-  const canSend = !sending && (!!text.trim() || !!attachment || !!audioBlob);
+  // Audio messages ignore the text box, so leftover {{vars}} only block text/caption sends.
+  const pendingVariables = audioBlob ? [] : findUnresolvedPlaceholders(text);
+  const canSend = !sending && !applyingTemplate && pendingVariables.length === 0 && (!!text.trim() || !!attachment || !!audioBlob);
 
   return (
     <div
@@ -546,8 +583,20 @@ export default function WhatsAppSendModal({ to, name, onClose, leadId, contactId
                 rows={4}
                 placeholder={attachment ? "Legenda (opcional)..." : "Digite sua mensagem..."}
                 className={`w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 placeholder-gray-400 focus:border-[#25D366] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#25D366]/20 transition-colors ${expanded ? "flex-1 min-h-0 resize-none" : "resize-y"}`}
-                disabled={sending}
+                disabled={sending || applyingTemplate}
               />
+              {applyingTemplate && (
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-500 shrink-0">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Preenchendo variáveis do template…
+                </p>
+              )}
+              {pendingVariables.length > 0 && (
+                <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 shrink-0">
+                  <p className="font-semibold">Complete antes de enviar:</p>
+                  <p className="mt-0.5 font-mono">{pendingVariables.join("  ")}</p>
+                  <p className="mt-0.5 text-amber-700">Este lead não tem esse dado no CRM — edite o texto e troque pelo valor.</p>
+                </div>
+              )}
               <p className="mt-1.5 text-xs text-gray-400 shrink-0">Ctrl+Enter para enviar</p>
             </div>
           )}

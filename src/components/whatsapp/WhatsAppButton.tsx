@@ -12,6 +12,7 @@ interface WhatsAppButtonProps {
   name: string;
   variant?: "icon" | "badge";
   leadId?: string;
+  leadContactId?: string;
   contactId?: string;
   organizationId?: string;
   partnerId?: string;
@@ -22,6 +23,7 @@ export default function WhatsAppButton({
   name,
   variant = "badge",
   leadId,
+  leadContactId,
   contactId,
   organizationId,
   partnerId,
@@ -39,7 +41,7 @@ export default function WhatsAppButton({
           <WhatsAppIcon className="h-4 w-4" />
         </button>
         {open && (
-          <WhatsAppSendModal to={to} name={name} onClose={() => setOpen(false)} leadId={leadId} contactId={contactId} organizationId={organizationId} partnerId={partnerId} />
+          <WhatsAppSendModal to={to} name={name} onClose={() => setOpen(false)} leadId={leadId} leadContactId={leadContactId} contactId={contactId} organizationId={organizationId} partnerId={partnerId} />
         )}
       </>
     );
@@ -55,7 +57,7 @@ export default function WhatsAppButton({
         Enviar WhatsApp
       </button>
       {open && (
-        <WhatsAppSendModal to={to} name={name} onClose={() => setOpen(false)} leadId={leadId} contactId={contactId} organizationId={organizationId} partnerId={partnerId} />
+        <WhatsAppSendModal to={to} name={name} onClose={() => setOpen(false)} leadId={leadId} leadContactId={leadContactId} contactId={contactId} organizationId={organizationId} partnerId={partnerId} />
       )}
     </>
   );

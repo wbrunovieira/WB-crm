@@ -1300,6 +1300,7 @@ export function EntityActivitiesList({
         <GmailComposeModal
           to={replyingToActivity.emailFromAddress}
           name={replyingToActivity.emailFromName ?? replyingToActivity.emailFromAddress}
+          recipientName={replyingToActivity.emailFromName ?? undefined}
           leadId={ehLead ? entityId : undefined}
           organizationId={ehLead ? undefined : entityId}
           threadId={replyingToActivity.emailThreadId ?? undefined}

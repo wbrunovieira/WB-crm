@@ -812,6 +812,7 @@ export function PartnerActivitiesList({
         <GmailComposeModal
           to={replyingToActivity.emailFromAddress}
           name={replyingToActivity.emailFromName ?? replyingToActivity.emailFromAddress}
+          recipientName={replyingToActivity.emailFromName ?? undefined}
           partnerId={partnerId}
           threadId={replyingToActivity.emailThreadId ?? undefined}
           initialSubject={replyingToActivity.emailSubject ? `Re: ${replyingToActivity.emailSubject}` : undefined}

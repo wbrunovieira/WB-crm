@@ -1,36 +1,29 @@
 import type { EmailCampaignRecipient } from "../../enterprise/entities/email-campaign-recipient.entity";
+import { renderTemplate } from "@/domain/templates/enterprise/template-renderer";
+import type { TemplateContext } from "@/domain/templates/enterprise/template-context";
 
+/**
+ * Resolves campaign {{variables}} through the shared template catalog
+ * (domain/templates), so campaigns, WhatsApp and Gmail accept the same keys.
+ * Campaigns are sent unattended, so a variable without a value becomes "".
+ */
 export class VariableResolverService {
   resolve(template: string, recipient: EmailCampaignRecipient, trackingBaseUrl?: string, sendId?: string): string {
-    const firstName = recipient.name?.split(" ")[0] ?? "";
-    const saudacao = firstName || recipient.company || "";
-
+    const custom = recipient.customVars;
     const unsubscribeUrl = trackingBaseUrl && sendId
       ? `${trackingBaseUrl}/email-campaigns/tracking/unsubscribe/${sendId}`
       : "";
 
-    const vars: Record<string, string> = {
-      nome: recipient.name ?? "",
-      name: recipient.name ?? "",
-      "primeiro-nome": firstName,
-      "first-name": firstName,
-      saudacao,
-      greeting: saudacao,
-      email: recipient.email,
-      empresa: recipient.company ?? "",
-      company: recipient.company ?? "",
-      cargo: recipient.role ?? "",
-      role: recipient.role ?? "",
-      setor: recipient.customVars?.setor ?? recipient.customVars?.segment ?? "",
-      segment: recipient.customVars?.segment ?? recipient.customVars?.setor ?? "",
-      link_descadastro: unsubscribeUrl,
-      unsubscribe_link: unsubscribeUrl,
-      ...recipient.customVars,
+    const ctx: TemplateContext = {
+      recipient: { name: recipient.name, email: recipient.email, role: recipient.role },
+      company: { name: recipient.company, segment: custom.setor ?? custom.segment },
+      sender: {},
+      links: { unsubscribe: unsubscribeUrl },
+      now: new Date(),
+      custom,
     };
 
-    let result = template.replace(/\{\{([^}]+)\}\}/g, (_, key: string) => {
-      return vars[key.trim().toLowerCase()] ?? `{{${key}}}`;
-    });
+    let result = renderTemplate(template, ctx, { onMissing: "empty" }).text;
 
     if (trackingBaseUrl && sendId) {
       result = this.rewriteLinks(result, trackingBaseUrl, sendId);

@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import { apiFetch } from "@/lib/api-client";
 import type { GmailTemplateInput } from "@/types/gmail-template";
 import RichTextEditor, { RichTextEditorHandle } from "@/components/gmail/RichTextEditor";
-import { GmailVariablePicker } from "@/components/admin/GmailVariablePicker";
+import { TemplateVariablePicker } from "@/components/templates/TemplateVariablePicker";
 
 interface GmailTemplateFormProps {
   template?: {
@@ -143,7 +143,7 @@ export function GmailTemplateForm({ template, onSuccess }: GmailTemplateFormProp
           <label className="block text-sm font-medium text-gray-700">
             Assunto <span className="text-red-500">*</span>
           </label>
-          <GmailVariablePicker onInsert={insertIntoSubject} />
+          <TemplateVariablePicker channel="email" onInsert={insertIntoSubject} />
         </div>
         <input
           ref={subjectRef}
@@ -160,7 +160,7 @@ export function GmailTemplateForm({ template, onSuccess }: GmailTemplateFormProp
           <label className="block text-sm font-medium text-gray-700">
             Corpo <span className="text-red-500">*</span>
           </label>
-          <GmailVariablePicker onInsert={insertIntoBody} label="Inserir variável no corpo" />
+          <TemplateVariablePicker channel="email" onInsert={insertIntoBody} label="Inserir variável no corpo" />
         </div>
         <RichTextEditor
           ref={editorRef}

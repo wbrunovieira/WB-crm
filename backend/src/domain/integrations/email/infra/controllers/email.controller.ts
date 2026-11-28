@@ -287,6 +287,7 @@ export class EmailController {
     @Body() body: { name: string; subject: string; body: string; category?: string },
   ) {
     const result = await this.createTemplate.execute(body);
+    if (result.isLeft()) throw new BadRequestException(result.value.message);
     return result.value.template;
   }
 
@@ -298,6 +299,7 @@ export class EmailController {
     @Body() body: { name?: string; subject?: string; body?: string; category?: string; active?: boolean },
   ) {
     const result = await this.updateTemplate.execute({ id, ...body });
+    if (result.isLeft()) throw new BadRequestException(result.value.message);
     return result.value.template;
   }
 
