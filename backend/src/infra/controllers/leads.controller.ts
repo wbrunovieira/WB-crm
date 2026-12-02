@@ -58,6 +58,7 @@ import {
 } from "@/domain/leads/application/use-cases/update-lead-activity-order.use-case";
 import { GetLeadsForSelectUseCase } from "@/domain/leads/application/use-cases/get-leads-for-select.use-case";
 import { GetLeadSourceGroupsUseCase } from "@/domain/leads/application/use-cases/get-lead-source-groups.use-case";
+import { GetLeadSegmentsUseCase } from "@/domain/leads/application/use-cases/get-lead-segments.use-case";
 import {
   GetLeadDropdownOptionsUseCase,
   CreateLeadDropdownOptionUseCase,
@@ -698,6 +699,7 @@ export class LeadsController {
     private readonly resetActivityOrder: ResetLeadActivityOrderUseCase,
     private readonly getLeadsForSelect: GetLeadsForSelectUseCase,
     private readonly getLeadSourceGroups: GetLeadSourceGroupsUseCase,
+    private readonly getLeadSegments: GetLeadSegmentsUseCase,
     private readonly getLeadDropdownOptions: GetLeadDropdownOptionsUseCase,
     private readonly createLeadDropdownOption: CreateLeadDropdownOptionUseCase,
     private readonly findOrCreateGoogleSearch: FindOrCreateGooglePlacesSearchUseCase,
@@ -753,6 +755,7 @@ export class LeadsController {
   @ApiQuery({ name: "hasCadence", required: false, enum: ["yes", "no"], description: "Filtrar leads com (yes) ou sem (no) cadência" })
   @ApiQuery({ name: "hasDeepResearch", required: false, enum: ["yes", "no"], description: "Filtrar leads com (yes) ou sem (no) pesquisa do agente IA" })
   @ApiQuery({ name: "sourceGroup", required: false, description: "Filtrar leads pelo grupo/lote de importação" })
+  @ApiQuery({ name: "segment", required: false, description: "Filtrar pelo segmento (sem diferenciar maiúsculas); \"__none__\" = sem segmento" })
   @ApiQuery({ name: "dateFrom", required: false, description: "Filtrar leads capturados a partir desta data (YYYY-MM-DD ou ISO datetime)" })
   @ApiQuery({ name: "dateTo", required: false, description: "Filtrar leads capturados até esta data (YYYY-MM-DD ou ISO datetime)" })
   @ApiQuery({ name: "page", required: false, type: Number, description: "Página (default: 1)" })
@@ -774,6 +777,7 @@ export class LeadsController {
     @Query("hasCadence") hasCadence?: string,
     @Query("hasDeepResearch") hasDeepResearch?: string,
     @Query("sourceGroup") sourceGroup?: string,
+    @Query("segment") segment?: string,
     @Query("dateFrom") dateFrom?: string,
     @Query("dateTo") dateTo?: string,
     @Query("page") pageStr?: string,
@@ -809,6 +813,7 @@ export class LeadsController {
         hasCadence: hasCadenceFilter,
         hasDeepResearch: hasDeepResearchFilter,
         sourceGroup,
+        segment,
         dateFrom,
         dateTo,
         page,
@@ -825,6 +830,13 @@ export class LeadsController {
   @ApiResponse({ status: 200, description: "Array de strings com os grupos disponíveis" })
   async listSourceGroups(@CurrentUser() user: AuthenticatedUser) {
     return this.getLeadSourceGroups.execute(user.id, user.role ?? "sdr");
+  }
+
+  @Get("segments")
+  @ApiOperation({ summary: "Listar segmentos distintos", description: "Valores únicos de segment dos leads acessíveis (sem repetir variações de maiúsculas), para o filtro da lista." })
+  @ApiResponse({ status: 200, description: "Array de strings com os segmentos" })
+  async listSegments(@CurrentUser() user: AuthenticatedUser) {
+    return this.getLeadSegments.execute(user.id, user.role ?? "sdr");
   }
 
   @Get("check-google-id")

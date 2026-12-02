@@ -12,6 +12,8 @@ interface ICP {
 interface LeadsFiltersProps {
   icps?: ICP[];
   sourceGroups?: string[];
+  /** Distinct lead segments (GET /leads/segments). */
+  segments?: string[];
 }
 
 function FilterLabel({ children }: { children: React.ReactNode }) {
@@ -22,7 +24,7 @@ function FilterLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function LeadsFilters({ icps = [], sourceGroups = [] }: LeadsFiltersProps) {
+export function LeadsFilters({ icps = [], sourceGroups = [], segments = [] }: LeadsFiltersProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -45,6 +47,8 @@ export function LeadsFilters({ icps = [], sourceGroups = [] }: LeadsFiltersProps
     const params = new URLSearchParams(searchParams);
     if (value) params.set(key, value);
     else params.delete(key);
+    // A narrower filter can have fewer pages than the one being viewed — start over at page 1.
+    params.delete("page");
     router.replace(`${pathname}?${params.toString()}`);
   };
 
@@ -193,6 +197,22 @@ export function LeadsFilters({ icps = [], sourceGroups = [] }: LeadsFiltersProps
             <option value="__none__">Sem grupo</option>
             {sourceGroups.map((g) => (
               <option key={g} value={g}>{g}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Segmento */}
+        <div className="min-w-[160px]">
+          <FilterLabel>Segmento</FilterLabel>
+          <select
+            value={searchParams.get("segment")?.toString() || ""}
+            onChange={(e) => handleFilterChange("segment", e.target.value)}
+            className={selectClass}
+          >
+            <option value="">Todos os segmentos</option>
+            <option value="__none__">Sem segmento</option>
+            {segments.map((s) => (
+              <option key={s} value={s}>{s}</option>
             ))}
           </select>
         </div>

@@ -15,6 +15,8 @@ export interface LeadFilters {
   hasCadence?: "yes" | "no";
   hasDeepResearch?: "yes" | "no";
   sourceGroup?: string;
+  /** Free-text segment, matched case-insensitively; "__none__" = leads without a segment. */
+  segment?: string;
   /** Filters by createdAt (when the lead was captured) — bare "YYYY-MM-DD" (end-of-day inclusive)
    *  or a full ISO datetime. */
   dateFrom?: string;
@@ -67,6 +69,8 @@ export abstract class LeadsRepository {
   abstract findForSelect(requesterId: string, requesterRole: string): Promise<LeadSelectItem[]>;
   abstract findBySourceGroup(sourceGroup: string): Promise<Lead[]>;
   abstract findDistinctSourceGroups(requesterId: string, requesterRole: string): Promise<string[]>;
+  /** Raw distinct non-null `segment` values of the leads the requester can see. */
+  abstract findDistinctSegments(requesterId: string, requesterRole: string): Promise<string[]>;
   abstract saveWhatsAppVerification(leadId: string, data: { whatsappVerified: boolean; whatsappVerifiedAt: Date; whatsappVerifiedNumber: string }): Promise<void>;
   abstract saveEmailVerification(leadId: string, data: { emailVerified: boolean; emailVerifiedAt: Date; emailVerificationStatus: string; emailVerificationReason: string }): Promise<void>;
   abstract savePhoneVerification(leadId: string, data: { phoneValid?: boolean; phoneType?: string; phone2Valid?: boolean; phone2Type?: string; whatsappPhoneValid?: boolean; whatsappPhoneType?: string; whatsapp?: string }): Promise<void>;

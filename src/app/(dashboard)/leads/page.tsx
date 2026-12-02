@@ -30,6 +30,7 @@ export default async function LeadsPage({
     archived?: string;
     hasDeepResearch?: string;
     sourceGroup?: string;
+    segment?: string;
     dateFrom?: string;
     dateTo?: string;
     page?: string;
@@ -69,6 +70,7 @@ export default async function LeadsPage({
   if (searchParams.hasCadence) leadsQs.set("hasCadence", searchParams.hasCadence);
   if (searchParams.hasDeepResearch) leadsQs.set("hasDeepResearch", searchParams.hasDeepResearch);
   if (searchParams.sourceGroup) leadsQs.set("sourceGroup", searchParams.sourceGroup);
+  if (searchParams.segment) leadsQs.set("segment", searchParams.segment);
   if (searchParams.dateFrom) leadsQs.set("dateFrom", searchParams.dateFrom);
   if (searchParams.dateTo) leadsQs.set("dateTo", searchParams.dateTo);
   if (searchParams.page) leadsQs.set("page", searchParams.page);
@@ -80,11 +82,12 @@ export default async function LeadsPage({
   else leadsQs.set("isArchived", "false");
   leadsQs.set("isProspect", "false");
 
-  const [leadsResult, users, icps, sourceGroups] = await Promise.all([
+  const [leadsResult, users, icps, sourceGroups, segments] = await Promise.all([
     backendFetch<LeadsResult>(`/leads?${leadsQs}`).catch(() => ({ leads: [], total: 0, page: 1, pageSize: 50 })),
     backendFetch<UserListItem[]>('/users').catch(() => [] as UserListItem[]),
     backendFetch<ICPType[]>('/icps?status=active').catch(() => [] as ICPType[]),
     backendFetch<string[]>('/leads/source-groups').catch(() => [] as string[]),
+    backendFetch<string[]>('/leads/segments').catch(() => [] as string[]),
   ]);
 
   const { leads, total, page, pageSize } = leadsResult;
@@ -136,7 +139,7 @@ export default async function LeadsPage({
 
       {/* Filters */}
       <div className="mb-4">
-        <LeadsFilters icps={icps} sourceGroups={sourceGroups} />
+        <LeadsFilters icps={icps} sourceGroups={sourceGroups} segments={segments} />
         {isAdmin && users.length > 0 && (
           <div className="mt-2">
             <OwnerFilter users={users} currentUserId={currentUserId} />

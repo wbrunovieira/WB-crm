@@ -292,6 +292,42 @@ describe("Leads API (e2e)", () => {
 
   // ─── POST /leads ───────────────────────────────────────────────────────────
 
+  describe("Filtro por segmento", () => {
+    async function seed() {
+      await prisma.lead.createMany({
+        data: [
+          { businessName: "Academia A", segment: "Academia", ownerId },
+          { businessName: "Academia B", segment: "academia ", ownerId },
+          { businessName: "Escola de Lutas C", segment: "Escola de Lutas", ownerId },
+          { businessName: "Sem Segmento D", ownerId },
+          { businessName: "Segmento Em Branco E", segment: "  ", ownerId },
+        ],
+      });
+    }
+
+    it("GET /leads/segments lista os segmentos sem repetir variações", async () => {
+      await seed();
+      const res = await request(app.getHttpServer())
+        .get("/leads/segments").set("Authorization", `Bearer ${token}`).expect(200);
+      expect(res.body).toEqual(["Academia", "Escola de Lutas"]);
+    });
+
+    it("GET /leads?segment= filtra sem diferenciar maiúsculas", async () => {
+      await seed();
+      const res = await request(app.getHttpServer())
+        .get("/leads?segment=ACADEMIA").set("Authorization", `Bearer ${token}`).expect(200);
+      // "academia " (with a trailing space) is the same option in the dropdown, so it must match too.
+      expect(res.body.leads.map((l: { businessName: string }) => l.businessName).sort()).toEqual(["Academia A", "Academia B"]);
+    });
+
+    it("GET /leads?segment=__none__ traz só os leads sem segmento", async () => {
+      await seed();
+      const res = await request(app.getHttpServer())
+        .get("/leads?segment=__none__").set("Authorization", `Bearer ${token}`).expect(200);
+      expect(res.body.leads.map((l: { businessName: string }) => l.businessName).sort()).toEqual(["Segmento Em Branco E", "Sem Segmento D"]);
+    });
+  });
+
   describe("POST /leads", () => {
     it("cria lead com apenas businessName obrigatório", async () => {
       const res = await request(app.getHttpServer())
