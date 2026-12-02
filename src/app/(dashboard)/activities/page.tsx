@@ -154,8 +154,8 @@ export default async function ActivitiesPage({
               { type: "email",     label: "E-mails",   active: "border-green-500 bg-green-50 text-green-700 ring-2 ring-green-200 ring-offset-1",         inactive: "border-gray-200 bg-white text-gray-600 hover:border-green-200 hover:bg-green-50/50" },
               { type: "task",      label: "Tarefas",   active: "border-orange-500 bg-orange-50 text-orange-700 ring-2 ring-orange-200 ring-offset-1",     inactive: "border-gray-200 bg-white text-gray-600 hover:border-orange-200 hover:bg-orange-50/50" },
               { type: "whatsapp",  label: "WhatsApp",  active: "border-emerald-500 bg-emerald-50 text-emerald-700 ring-2 ring-emerald-200 ring-offset-1", inactive: "border-gray-200 bg-white text-gray-600 hover:border-emerald-200 hover:bg-emerald-50/50" },
-              { type: "visit",     label: "Visitas",   active: "border-red-500 bg-red-50 text-red-700 ring-2 ring-red-200 ring-offset-1",                 inactive: "border-gray-200 bg-white text-gray-600 hover:border-red-200 hover:bg-red-50/50" },
-              { type: "instagram", label: "Instagram", active: "border-pink-500 bg-pink-50 text-pink-700 ring-2 ring-pink-200 ring-offset-1",             inactive: "border-gray-200 bg-white text-gray-600 hover:border-pink-200 hover:bg-pink-50/50" },
+              { type: "physical_visit", label: "Visitas",   active: "border-red-500 bg-red-50 text-red-700 ring-2 ring-red-200 ring-offset-1",                 inactive: "border-gray-200 bg-white text-gray-600 hover:border-red-200 hover:bg-red-50/50" },
+              { type: "instagram_dm", label: "Instagram", active: "border-pink-500 bg-pink-50 text-pink-700 ring-2 ring-pink-200 ring-offset-1",             inactive: "border-gray-200 bg-white text-gray-600 hover:border-pink-200 hover:bg-pink-50/50" },
             ] as const).map(({ type, label, active, inactive }) => (
               <Link
                 key={type}

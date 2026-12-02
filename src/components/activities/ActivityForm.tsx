@@ -330,8 +330,8 @@ export default function ActivityForm({
           <option value="email">✉️ E-mail</option>
           <option value="task">📋 Tarefa</option>
           <option value="whatsapp">💬 WhatsApp</option>
-          <option value="visit">📍 Visita Física</option>
-          <option value="instagram">📷 Instagram</option>
+          <option value="physical_visit">📍 Visita Presencial</option>
+          <option value="instagram_dm">📷 Instagram</option>
           <option value="linkedin">💼 LinkedIn</option>
         </select>
       </div>

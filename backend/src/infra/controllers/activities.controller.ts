@@ -80,6 +80,8 @@ function handleError(err: Left<Error, unknown>): never {
   const msg = err.value.message;
   if (msg.includes("não encontrada") || msg.includes("não encontrado")) throw new NotFoundException(msg);
   if (msg.includes("Não autorizado")) throw new UnauthorizedException(msg);
+  // Input validation (e.g. unknown activity type, empty subject) is the caller's error, not a 500.
+  if (msg.includes("inválido") || msg.includes("obrigatório")) throw new BadRequestException(msg);
   throw new Error(msg);
 }
 

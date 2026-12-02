@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { normalizeActivityType } from "@/domain/activities/enterprise/value-objects/activity-type.vo";
 import { PrismaService } from "@/infra/database/prisma.service";
 import {
   CadencesRepository,
@@ -413,7 +414,8 @@ export class PrismaCadencesRepository extends CadencesRepository {
     await this.prisma.$transaction(async (tx) => {
       const replyActivity = await tx.activity.create({
         data: {
-          type: channel === "other" ? "task" : channel,
+          // The reply channel is not an activity type ("instagram" → "instagram_dm").
+          type: normalizeActivityType(channel === "other" ? "task" : channel),
           subject: `Resposta recebida via ${channelLabel}`,
           description: notes ?? null,
           completed: true,
@@ -625,7 +627,8 @@ export class PrismaCadencesRepository extends CadencesRepository {
     await this.prisma.$transaction(async (tx) => {
       const replyActivity = await tx.activity.create({
         data: {
-          type: channel === "other" ? "task" : channel,
+          // The reply channel is not an activity type ("instagram" → "instagram_dm").
+          type: normalizeActivityType(channel === "other" ? "task" : channel),
           subject: `Resposta recebida via ${channelLabel}`,
           description: notes ?? null,
           completed: true,

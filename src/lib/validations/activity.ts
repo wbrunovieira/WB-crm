@@ -1,14 +1,17 @@
 import { z } from "zod";
 
-// Activity types enum - used for validation and UI
+// Activity types enum - used for validation and UI.
+// Keep in sync with the backend ActivityType value object: an in-person visit is
+// "physical_visit" (the mobile app, timeline and last-contact only know this one) and an
+// Instagram DM is "instagram_dm". The old "visit"/"instagram" codes are normalized by the API.
 export const activityTypeEnum = z.enum([
   "call",
   "meeting",
   "email",
   "task",
   "whatsapp",
-  "visit",
-  "instagram",
+  "physical_visit",
+  "instagram_dm",
   "linkedin",
 ]);
 
@@ -21,8 +24,8 @@ export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {
   email: "Email",
   task: "Tarefa",
   whatsapp: "WhatsApp",
-  visit: "Visita",
-  instagram: "Instagram",
+  physical_visit: "Visita Presencial",
+  instagram_dm: "Instagram",
   linkedin: "LinkedIn",
 };
 

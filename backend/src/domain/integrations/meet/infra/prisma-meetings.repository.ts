@@ -26,7 +26,7 @@ export class PrismaMeetingsRepository extends MeetingsRepository {
       select: {
         id: true, title: true, googleEventId: true, startAt: true, endAt: true,
         actualStartAt: true, actualEndAt: true, status: true, activityId: true,
-        nativeTranscriptUrl: true, recordingDriveId: true,
+        nativeTranscriptUrl: true, recordingDriveId: true, isPresential: true,
       },
     });
     return rows.map(this.toDomain);
@@ -51,7 +51,7 @@ export class PrismaMeetingsRepository extends MeetingsRepository {
       select: {
         id: true, title: true, googleEventId: true, startAt: true, endAt: true,
         actualStartAt: true, actualEndAt: true, status: true, activityId: true,
-        nativeTranscriptUrl: true, recordingDriveId: true,
+        nativeTranscriptUrl: true, recordingDriveId: true, isPresential: true,
       },
     });
     return rows.map(this.toDomain);
