@@ -24,6 +24,7 @@ import {
 } from "./application/use-cases/update-lead-activity-order.use-case";
 import { GetLeadsForSelectUseCase } from "./application/use-cases/get-leads-for-select.use-case";
 import { GetLeadSourceGroupsUseCase } from "./application/use-cases/get-lead-source-groups.use-case";
+import { GetLeadSegmentsUseCase } from "./application/use-cases/get-lead-segments.use-case";
 import {
   GetLeadDropdownOptionsUseCase,
   CreateLeadDropdownOptionUseCase,
@@ -71,6 +72,7 @@ import { GetLeadGooglePhotoUseCase } from "./application/use-cases/get-lead-goog
     ResetLeadActivityOrderUseCase,
     GetLeadsForSelectUseCase,
     GetLeadSourceGroupsUseCase,
+    GetLeadSegmentsUseCase,
     GetLeadDropdownOptionsUseCase,
     CreateLeadDropdownOptionUseCase,
     FindOrCreateGooglePlacesSearchUseCase,

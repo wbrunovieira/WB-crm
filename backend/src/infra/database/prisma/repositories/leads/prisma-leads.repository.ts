@@ -26,6 +26,7 @@ export class PrismaLeadsRepository extends LeadsRepository {
     requesterRole: string,
     filters: LeadFilters = {},
     sharedIds: string[] = [],
+    segmentVariants: string[] = [],
   ): Prisma.LeadWhereInput {
     const where: Prisma.LeadWhereInput = {};
 
@@ -120,6 +121,16 @@ export class PrismaLeadsRepository extends LeadsRepository {
       where.sourceGroup = filters.sourceGroup;
     }
 
+    // segment — free text. The filter option stands for every stored spelling that trims and
+    // lowercases to it ("Academia", "academia ", " ACADEMIA"), resolved in findMany; "__none__"
+    // matches leads with no segment (null, or variants that are blank).
+    if (filters.segment === "__none__") {
+      const existing = where.AND ? (Array.isArray(where.AND) ? where.AND : [where.AND]) : [];
+      where.AND = [...existing, { OR: [{ segment: null }, { segment: { in: segmentVariants } }] }];
+    } else if (filters.segment) {
+      where.segment = { in: segmentVariants };
+    }
+
     // dateFrom/dateTo — filters by createdAt (when the lead was captured). Accepts either a bare
     // "YYYY-MM-DD" (end-of-day inclusive, e.g. a web date-range picker) or a full ISO datetime
     // (e.g. a local-midnight range) — same shape as activities' dateFrom/dateTo.
@@ -137,7 +148,8 @@ export class PrismaLeadsRepository extends LeadsRepository {
 
   async findMany(requesterId: string, requesterRole: string, filters: LeadFilters = {}): Promise<PaginatedLeads> {
     const sharedIds = requesterRole !== "admin" ? await this.getSharedIds(requesterId) : [];
-    const where = this.buildWhereClause(requesterId, requesterRole, filters, sharedIds);
+    const segmentVariants = filters.segment ? await this.segmentVariants(filters.segment) : [];
+    const where = this.buildWhereClause(requesterId, requesterRole, filters, sharedIds, segmentVariants);
 
     const page = filters.page && filters.page > 0 ? filters.page : 1;
     const pageSize = filters.pageSize && filters.pageSize > 0 ? Math.min(filters.pageSize, 200) : 50;
@@ -630,6 +642,30 @@ export class PrismaLeadsRepository extends LeadsRepository {
       orderBy: { sourceGroup: "asc" },
     });
     return rows.map(r => r.sourceGroup!).filter(Boolean);
+  }
+
+  /** Stored spellings of a segment option: same value once trimmed and lowercased.
+   *  For "__none__", the spellings that are blank. */
+  private async segmentVariants(option: string): Promise<string[]> {
+    const target = option === "__none__" ? "" : option.trim().toLocaleLowerCase("pt-BR");
+    const rows = await this.prisma.lead.findMany({
+      where: { segment: { not: null } },
+      select: { segment: true },
+      distinct: ["segment"],
+    });
+    return rows
+      .map((r) => r.segment!)
+      .filter((v) => v.trim().toLocaleLowerCase("pt-BR") === target);
+  }
+
+  async findDistinctSegments(requesterId: string, requesterRole: string): Promise<string[]> {
+    const ownerFilter = requesterRole === "admin" ? {} : { ownerId: requesterId };
+    const rows = await this.prisma.lead.findMany({
+      where: { ...ownerFilter, segment: { not: null } },
+      select: { segment: true },
+      distinct: ["segment"],
+    });
+    return rows.map((r) => r.segment!).filter(Boolean);
   }
 
   async findBySourceGroup(sourceGroup: string): Promise<Lead[]> {

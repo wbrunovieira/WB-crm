@@ -198,6 +198,10 @@ export class InMemoryLeadsRepository extends LeadsRepository {
     return this.items.filter(l => l.sourceGroup === sourceGroup);
   }
 
+  async findDistinctSegments(_requesterId: string, _requesterRole: string): Promise<string[]> {
+    return Array.from(new Set(this.items.map((l) => l.segment).filter((s): s is string => s != null)));
+  }
+
   async findDistinctSourceGroups(_requesterId: string, _requesterRole: string): Promise<string[]> {
     const groups = new Set(this.items.map(l => l.sourceGroup).filter((g): g is string => !!g));
     return Array.from(groups).sort();
