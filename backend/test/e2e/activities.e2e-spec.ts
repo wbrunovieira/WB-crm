@@ -446,6 +446,15 @@ describe("Activities API (e2e)", () => {
       expect(res.body.message).toContain("physical_visit");
     });
 
+    it('GET ?type=visit encontra as visitas gravadas como physical_visit', async () => {
+      await request(app.getHttpServer())
+        .post("/activities").set("Authorization", `Bearer ${token}`).send({ ...BASE_PAYLOAD, type: "physical_visit", subject: "Visita filtro" });
+      const res = await request(app.getHttpServer())
+        .get("/activities?type=visit").set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(200);
+      expect(res.body.some((a: { subject: string }) => a.subject === "Visita filtro")).toBe(true);
+    });
+
     it('PATCH com type "instagram" grava "instagram_dm"', async () => {
       const created = await request(app.getHttpServer())
         .post("/activities").set("Authorization", `Bearer ${token}`).send(BASE_PAYLOAD);

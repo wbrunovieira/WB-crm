@@ -81,4 +81,17 @@ describe("EndMeetingUseCase", () => {
       expect(meeting.actualEndAt!.getTime()).toBeLessThanOrEqual(after.getTime());
     });
   });
+  describe("reunião presencial", () => {
+    it("ao concluir, conclui também a atividade (o cron não faz mais isso)", async () => {
+      repo.addMeeting({ id: "p1", title: "Visita", startAt: PAST_START, endAt: PAST_END, status: "scheduled", ownerId: OWNER, isPresential: true, activityId: "act-1" });
+      await useCase.execute({ id: "p1", requesterId: OWNER });
+      expect(repo.completedActivities).toEqual([{ activityId: "act-1", at: PAST_END }]);
+    });
+
+    it("reunião online não mexe na atividade aqui", async () => {
+      repo.addMeeting({ id: "o1", title: "Call", startAt: PAST_START, endAt: PAST_END, status: "scheduled", ownerId: OWNER, activityId: "act-2" });
+      await useCase.execute({ id: "o1", requesterId: OWNER });
+      expect(repo.completedActivities).toHaveLength(0);
+    });
+  });
 });

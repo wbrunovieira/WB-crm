@@ -162,7 +162,7 @@ describe("DetectMeetRecordingsUseCase", () => {
   });
 
   describe("Reunião presencial (isPresential) — não é chamada do Meet", () => {
-    it("Pass 1: encerra a reunião mas NÃO conclui a atividade sozinha", async () => {
+    it("Pass 1: não encerra a reunião nem conclui a atividade sozinha", async () => {
       meetings.addMeeting({
         id: "pres-001",
         title: "Apresentação Treino Aliado",
@@ -176,9 +176,9 @@ describe("DetectMeetRecordingsUseCase", () => {
 
       const result = await useCase.execute(NOW);
 
-      expect(meetings.items[0].status).toBe("ended");
+      expect(meetings.items[0].status).toBe("scheduled");
       expect(meetings.completedActivities).toHaveLength(0);
-      expect(result.value.results).toContainEqual({ meetingId: "pres-001", action: "presential_ended_activity_pending" });
+      expect(result.value.pass1TimeBased).toBe(0);
     });
 
     it("Pass 0: gravação no Drive com o mesmo título não encerra reunião presencial", async () => {

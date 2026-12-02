@@ -90,6 +90,10 @@ export class DetectMeetRecordingsUseCase {
     const scheduled = await this.meetings.findScheduled();
     const pass1Meetings = scheduled.filter((m) => {
       if (pass0Ids.has(m.id)) return false;
+      // Presential meeting (an in-person visit): the clock passing says nothing about whether
+      // it happened, so it stays scheduled — with its Cancel/Conclude actions and its activity
+      // pending — until the rep acts. It has no Meet recording to look for either.
+      if (m.isPresential) return false;
       if (m.endAt && m.endAt < now) return true;
       if (!m.endAt && m.startAt < earlyEndCutoff) return true;
       if (m.endAt && m.endAt > now && m.startAt < earlyEndCutoff) return true;
@@ -104,13 +108,6 @@ export class DetectMeetRecordingsUseCase {
           ...(meeting.actualStartAt ? {} : { actualStartAt: meeting.startAt }),
           attendeeEmails,
         });
-        // Presential meeting (an in-person visit): the clock passing says nothing about
-        // whether it happened, so the activity stays pending until the rep marks it
-        // done/not done. It also has no Meet recording to look for.
-        if (meeting.isPresential) {
-          results.push({ meetingId: meeting.id, action: "presential_ended_activity_pending" });
-          continue;
-        }
         if (meeting.activityId) {
           await this.meetings.completeActivity(meeting.activityId, now);
         }
