@@ -102,8 +102,8 @@ export default function DealCard({ deal, isDragging }: DealCardProps) {
       case "email": return "✉️";
       case "task": return "📋";
       case "whatsapp": return "💬";
-      case "visit": return "📍";
-      case "instagram": return "📷";
+      case "physical_visit": return "📍";
+      case "instagram_dm": return "📷";
       default: return "📌";
     }
   };

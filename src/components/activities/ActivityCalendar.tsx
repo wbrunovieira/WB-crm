@@ -651,8 +651,8 @@ export default function ActivityCalendar({
       { type: "email", label: "E-mails", icon: "✉️", bgColor: "#dcfce7", borderColor: "#bbf7d0", barColor: "#22c55e" },
       { type: "task", label: "Tarefas", icon: "📋", bgColor: "#fef9c3", borderColor: "#fef08a", barColor: "#eab308" },
       { type: "whatsapp", label: "WhatsApp", icon: "💬", bgColor: "#d1fae5", borderColor: "#a7f3d0", barColor: "#10b981" },
-      { type: "visit", label: "Visitas", icon: "📍", bgColor: "#fee2e2", borderColor: "#fecaca", barColor: "#ef4444" },
-      { type: "instagram", label: "Instagram", icon: "📷", bgColor: "#fce7f3", borderColor: "#fbcfe8", barColor: "#ec4899" },
+      { type: "physical_visit", label: "Visitas", icon: "📍", bgColor: "#fee2e2", borderColor: "#fecaca", barColor: "#ef4444" },
+      { type: "instagram_dm", label: "Instagram", icon: "📷", bgColor: "#fce7f3", borderColor: "#fbcfe8", barColor: "#ec4899" },
       { type: "linkedin", label: "LinkedIn", icon: "💼", bgColor: "#e0e7ff", borderColor: "#c7d2fe", barColor: "#6366f1" },
     ];
 

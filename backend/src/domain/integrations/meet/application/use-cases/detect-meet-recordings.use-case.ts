@@ -54,6 +54,9 @@ export class DetectMeetRecordingsUseCase {
         if (titlesInDrive.size > 0) {
           const scheduled = await this.meetings.findScheduled();
           for (const meeting of scheduled) {
+            // A presential meeting has no Meet recording; a Drive file with the same title
+            // belongs to some other (online) meeting.
+            if (meeting.isPresential) continue;
             if (!titlesInDrive.has(meeting.title.toLowerCase())) continue;
 
             pass0Ids.add(meeting.id);
@@ -87,6 +90,10 @@ export class DetectMeetRecordingsUseCase {
     const scheduled = await this.meetings.findScheduled();
     const pass1Meetings = scheduled.filter((m) => {
       if (pass0Ids.has(m.id)) return false;
+      // Presential meeting (an in-person visit): the clock passing says nothing about whether
+      // it happened, so it stays scheduled — with its Cancel/Conclude actions and its activity
+      // pending — until the rep acts. It has no Meet recording to look for either.
+      if (m.isPresential) return false;
       if (m.endAt && m.endAt < now) return true;
       if (!m.endAt && m.startAt < earlyEndCutoff) return true;
       if (m.endAt && m.endAt > now && m.startAt < earlyEndCutoff) return true;
@@ -120,7 +127,7 @@ export class DetectMeetRecordingsUseCase {
 
     // ── Pass 2: retry ended meetings still missing recording ─────────────────
     const since4h = new Date(now.getTime() - 4 * 60 * 60 * 1000);
-    const pendingRecording = await this.meetings.findEndedPendingRecording(since4h);
+    const pendingRecording = (await this.meetings.findEndedPendingRecording(since4h)).filter((m) => !m.isPresential);
 
     for (const meeting of pendingRecording) {
       try {

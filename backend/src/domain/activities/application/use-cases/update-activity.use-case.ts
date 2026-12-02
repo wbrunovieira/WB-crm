@@ -3,6 +3,7 @@ import { left, right, type Either } from "@/core/either";
 import { ActivitiesRepository } from "../repositories/activities.repository";
 import { TriggerCallAnalysisUseCase } from "@/domain/integrations/call-analysis/application/use-cases/trigger-call-analysis.use-case";
 import type { Activity } from "../../enterprise/entities/activity";
+import { ActivityType } from "../../enterprise/value-objects/activity-type.vo";
 
 export interface UpdateActivityInput {
   id: string;
@@ -47,7 +48,11 @@ export class UpdateActivityUseCase {
 
     const updates: Parameters<typeof activity.update>[0] = {};
 
-    if (input.type !== undefined)        updates.type = input.type;
+    if (input.type !== undefined) {
+      const typeResult = ActivityType.create(input.type);
+      if (typeResult.isLeft()) return left(typeResult.value);
+      updates.type = typeResult.value.value;
+    }
     if (input.subject !== undefined)     updates.subject = input.subject.trim();
     if (input.description !== undefined) updates.description = input.description;
     if (input.dueDate !== undefined)     updates.dueDate = input.dueDate ?? undefined;

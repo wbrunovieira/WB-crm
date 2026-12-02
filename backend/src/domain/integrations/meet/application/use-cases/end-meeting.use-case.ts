@@ -23,6 +23,11 @@ export class EndMeetingUseCase {
     const actualStartAt = meeting.startAt;
 
     await this.repo.markAsEnded(input.id, { actualStartAt, actualEndAt });
+    // A presential meeting is no longer completed by the Meet cron, so concluding it here is
+    // what marks its activity as done (keeps the meeting and its activity in step).
+    if (meeting.isPresential && meeting.activityId) {
+      await this.repo.completeActivity(meeting.activityId, actualEndAt);
+    }
     return right(undefined);
   }
 }

@@ -161,6 +161,80 @@ describe("DetectMeetRecordingsUseCase", () => {
     });
   });
 
+  describe("Reunião presencial (isPresential) — não é chamada do Meet", () => {
+    it("Pass 1: não encerra a reunião nem conclui a atividade sozinha", async () => {
+      meetings.addMeeting({
+        id: "pres-001",
+        title: "Apresentação Treino Aliado",
+        startAt: new Date(NOW.getTime() - 60 * 60 * 1000),
+        endAt: new Date(NOW.getTime() - 30 * 60 * 1000),
+        status: "scheduled",
+        googleEventId: "gcal-pres",
+        activityId: "act-pres",
+        isPresential: true,
+      });
+
+      const result = await useCase.execute(NOW);
+
+      expect(meetings.items[0].status).toBe("scheduled");
+      expect(meetings.completedActivities).toHaveLength(0);
+      expect(result.value.pass1TimeBased).toBe(0);
+    });
+
+    it("Pass 0: gravação no Drive com o mesmo título não encerra reunião presencial", async () => {
+      meetings.addMeeting({
+        id: "pres-002",
+        title: "Reunião WB",
+        startAt: new Date(NOW.getTime() + 2 * 60 * 60 * 1000),
+        endAt: new Date(NOW.getTime() + 3 * 60 * 60 * 1000),
+        status: "scheduled",
+        activityId: "act-pres-2",
+        isPresential: true,
+      });
+      drive.addFile(makeFile());
+
+      const result = await useCase.execute(NOW);
+
+      expect(result.value.pass0DriveDetected).toBe(0);
+      expect(meetings.items[0].status).toBe("scheduled");
+      expect(meetings.completedActivities).toHaveLength(0);
+    });
+
+    it("Pass 2: não procura gravação do Meet para reunião presencial já encerrada", async () => {
+      meetings.addMeeting({
+        id: "pres-003",
+        title: "Reunião WB",
+        startAt: new Date(NOW.getTime() - 2 * 60 * 60 * 1000),
+        status: "ended",
+        googleEventId: "gcal-pres-3",
+        actualEndAt: new Date(NOW.getTime() - 60 * 60 * 1000),
+        isPresential: true,
+      });
+      drive.addFile(makeFile());
+
+      const result = await useCase.execute(NOW);
+
+      expect(result.value.retriedRecording).toBe(0);
+      expect(meetings.items[0].recordingDriveId).toBeNull();
+    });
+
+    it("reunião online (Meet) continua sendo concluída por tempo", async () => {
+      meetings.addMeeting({
+        id: "online-001",
+        title: "Call Meet",
+        startAt: new Date(NOW.getTime() - 60 * 60 * 1000),
+        endAt: new Date(NOW.getTime() - 30 * 60 * 1000),
+        status: "scheduled",
+        googleEventId: "gcal-online",
+        activityId: "act-online",
+      });
+
+      await useCase.execute(NOW);
+
+      expect(meetings.completedActivities.map((c) => c.activityId)).toEqual(["act-online"]);
+    });
+  });
+
   describe("Pass 1 — time-based fallback", () => {
     it("marks as ended when endAt has passed", async () => {
       const pastEnd = new Date(NOW.getTime() - 10 * 60 * 1000);

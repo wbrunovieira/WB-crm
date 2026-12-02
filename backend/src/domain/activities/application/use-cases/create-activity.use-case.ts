@@ -3,6 +3,7 @@ import { left, right, type Either } from "@/core/either";
 import { ActivitiesRepository } from "../repositories/activities.repository";
 import { Activity } from "../../enterprise/entities/activity";
 import { ActivitySubject } from "../../enterprise/value-objects/activity-subject.vo";
+import { ActivityType } from "../../enterprise/value-objects/activity-type.vo";
 
 export interface CreateActivityInput {
   ownerId: string;
@@ -39,7 +40,10 @@ export class CreateActivityUseCase {
   constructor(private readonly activities: ActivitiesRepository) {}
 
   async execute(input: CreateActivityInput): Promise<Output> {
-    if (!input.type?.trim()) return left(new Error("Tipo da atividade é obrigatório"));
+    // Normalizes legacy codes ("visit" → "physical_visit") and rejects unknown types, so
+    // every screen that filters by type sees the record.
+    const typeResult = ActivityType.create(input.type);
+    if (typeResult.isLeft()) return left(typeResult.value);
     const subjectResult = ActivitySubject.create(input.subject);
     if (subjectResult.isLeft()) return left(subjectResult.value);
 
@@ -49,7 +53,7 @@ export class CreateActivityUseCase {
 
     const activity = Activity.create({
       ownerId: input.ownerId,
-      type: input.type,
+      type: typeResult.value.value,
       subject: subjectResult.value.value,
       description: input.description,
       dueDate: input.dueDate,

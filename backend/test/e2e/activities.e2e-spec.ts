@@ -427,6 +427,46 @@ describe("Activities API (e2e)", () => {
 
   // ─── PATCH /activities/:id ─────────────────────────────────────────────────
 
+  describe("Tipo de atividade unificado (e2e)", () => {
+    it('POST com type "visit" grava "physical_visit"', async () => {
+      const res = await request(app.getHttpServer())
+        .post("/activities")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ...BASE_PAYLOAD, type: "visit" });
+      expect(res.status).toBe(201);
+      expect(res.body.type).toBe("physical_visit");
+    });
+
+    it("POST com tipo desconhecido → 400 (não 500)", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/activities")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ...BASE_PAYLOAD, type: "telepatia" });
+      expect(res.status).toBe(400);
+      expect(res.body.message).toContain("physical_visit");
+    });
+
+    it('GET ?type=visit encontra as visitas gravadas como physical_visit', async () => {
+      await request(app.getHttpServer())
+        .post("/activities").set("Authorization", `Bearer ${token}`).send({ ...BASE_PAYLOAD, type: "physical_visit", subject: "Visita filtro" });
+      const res = await request(app.getHttpServer())
+        .get("/activities?type=visit").set("Authorization", `Bearer ${token}`);
+      expect(res.status).toBe(200);
+      expect(res.body.some((a: { subject: string }) => a.subject === "Visita filtro")).toBe(true);
+    });
+
+    it('PATCH com type "instagram" grava "instagram_dm"', async () => {
+      const created = await request(app.getHttpServer())
+        .post("/activities").set("Authorization", `Bearer ${token}`).send(BASE_PAYLOAD);
+      const res = await request(app.getHttpServer())
+        .patch(`/activities/${created.body.id}`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ type: "instagram" });
+      expect(res.status).toBe(200);
+      expect(res.body.type).toBe("instagram_dm");
+    });
+  });
+
   describe("PATCH /activities/:id", () => {
     it("atualiza campos da atividade", async () => {
       const created = await request(app.getHttpServer())

@@ -2,6 +2,7 @@ import {
   BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException,
   Param, Patch, Post, Query, UnauthorizedException, UploadedFile, UseGuards, UseInterceptors,
 } from "@nestjs/common";
+import { normalizeActivityType } from "@/domain/activities/enterprise/value-objects/activity-type.vo";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
   ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiQuery,
@@ -80,6 +81,8 @@ function handleError(err: Left<Error, unknown>): never {
   const msg = err.value.message;
   if (msg.includes("não encontrada") || msg.includes("não encontrado")) throw new NotFoundException(msg);
   if (msg.includes("Não autorizado")) throw new UnauthorizedException(msg);
+  // Input validation (e.g. unknown activity type, empty subject) is the caller's error, not a 500.
+  if (/inválid[oa]|obrigatóri[oa]/.test(msg)) throw new BadRequestException(msg);
   throw new Error(msg);
 }
 
@@ -175,7 +178,8 @@ export class ActivitiesController {
       requesterId: user!.id,
       requesterRole: user!.role ?? "sdr",
       filters: {
-        type,
+        // Old links/clients may still filter by "visit"/"instagram".
+        type: type ? normalizeActivityType(type) : undefined,
         completed: completed !== undefined ? completed === "true" : undefined,
         dealId,
         contactId,

@@ -183,8 +183,8 @@ export function DealsListView({ deals, groupBy, displayMode = "table", isAdmin =
         case "email": return "✉️";
         case "task": return "📋";
         case "whatsapp": return "💬";
-        case "visit": return "📍";
-        case "instagram": return "📷";
+        case "physical_visit": return "📍";
+        case "instagram_dm": return "📷";
         default: return "📌";
       }
     };
