@@ -27,6 +27,7 @@ import {
   Flame,
   Send,
   Bot,
+  Activity,
 } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 
@@ -39,6 +40,11 @@ const navItems = [
     name: "Dashboard",
     href: "/dashboard",
     icon: LayoutDashboard,
+  },
+  {
+    name: "Produtividade",
+    href: "/productivity",
+    icon: Activity,
   },
   {
     name: "Leads",

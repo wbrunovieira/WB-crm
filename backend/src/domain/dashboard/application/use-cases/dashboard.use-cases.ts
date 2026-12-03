@@ -1,3 +1,4 @@
+import { spDayKey, spDueDayKey, spDayStart } from "@/core/date/sao-paulo-day";
 import { Injectable } from "@nestjs/common";
 import { Either, right } from "@/core/either";
 import {
@@ -371,8 +372,11 @@ export class GetActivityCalendarUseCase {
     const now = new Date();
     const year = input.year ?? now.getFullYear();
     const month = input.month ?? now.getMonth() + 1;
-    const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month, 0, 23, 59, 59, 999);
+    const mm = String(month).padStart(2, "0");
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    // Midnight UTC of the 1st keeps bare due dates; the end covers 23h59 in São Paulo.
+    const startDate = new Date(`${year}-${mm}-01T00:00:00.000Z`);
+    const endDate = new Date(spDayStart(`${year}-${mm}-${lastDay}`).getTime() + 86_400_000 - 1);
     const ownerFilter: { ownerId: string } | Record<string, never> =
       input.requesterRole === "admin" ? {} : { ownerId: input.requesterId };
 
@@ -381,16 +385,10 @@ export class GetActivityCalendarUseCase {
     const dayMap = new Map<string, DailyActivityData>();
 
     raw.activities.forEach(activity => {
-      let dateStr: string;
-      if (activity.completed && activity.completedAt) {
-        dateStr = activity.completedAt.toISOString().split("T")[0];
-      } else if (activity.failedAt) {
-        dateStr = activity.failedAt.toISOString().split("T")[0];
-      } else if (activity.skippedAt) {
-        dateStr = activity.skippedAt.toISOString().split("T")[0];
-      } else {
-        dateStr = (activity.dueDate ?? activity.createdAt).toISOString().split("T")[0];
-      }
+      // Days as seen in São Paulo: by UTC date, anything done after 21h fell on the next day.
+      const happenedAt = activity.completed && activity.completedAt ? activity.completedAt : activity.failedAt ?? activity.skippedAt;
+      const dateStr = happenedAt ? spDayKey(happenedAt) : activity.dueDate ? spDueDayKey(activity.dueDate) : spDayKey(activity.createdAt);
+      if (!dateStr.startsWith(`${year}-${mm}-`)) return;
 
       if (!dayMap.has(dateStr)) {
         dayMap.set(dateStr, { date: dateStr, total: 0, completed: 0, pending: 0, failed: 0, skipped: 0, byType: {}, completedByType: {}, pendingByType: {}, failedByType: {}, skippedByType: {} });
