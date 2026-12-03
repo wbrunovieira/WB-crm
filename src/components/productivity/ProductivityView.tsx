@@ -6,8 +6,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { METRIC_COLUMNS, formatDay, recordHref, type MetricKey, type ProductivityReport } from "@/lib/productivity";
 
 const GOAL_KEY = "productivity-goal-new-leads";
+const EMPTY_REPORT = { days: [], totals: {} } as unknown as ProductivityReport;
+// Typing a year by hand passes through values like 0002-12-01; ignore them.
+const isUsableDate = (value: string) => value >= "2020-01-01";
 
-export function ProductivityView({ report, from, to }: { report: ProductivityReport; from: string; to: string }) {
+/** `report` is null when the period could not be loaded — the date inputs stay so it can be fixed. */
+export function ProductivityView({ report: loaded, from, to }: { report: ProductivityReport | null; from: string; to: string }) {
+  const report = loaded ?? EMPTY_REPORT;
   const router = useRouter();
   const pathname = usePathname();
   const [selected, setSelected] = useState<{ date: string; metric: MetricKey } | null>(null);
@@ -34,17 +39,21 @@ export function ProductivityView({ report, from, to }: { report: ProductivityRep
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-xs text-gray-400">De
-          <input type="date" value={from} max={to} onChange={(e) => e.target.value && setRange({ from: e.target.value, to })} className={`mt-1 block ${inputClass}`} />
+          <input type="date" value={from} max={to} onChange={(e) => isUsableDate(e.target.value) && setRange({ from: e.target.value, to })} className={`mt-1 block ${inputClass}`} />
         </label>
         <label className="text-xs text-gray-400">Até
-          <input type="date" value={to} min={from} onChange={(e) => e.target.value && setRange({ from, to: e.target.value })} className={`mt-1 block ${inputClass}`} />
+          <input type="date" value={to} min={from} onChange={(e) => isUsableDate(e.target.value) && setRange({ from, to: e.target.value })} className={`mt-1 block ${inputClass}`} />
         </label>
         <label className="text-xs text-gray-400">Meta de leads novos por dia
           <input type="number" min={1} value={goal} onChange={(e) => changeGoal(Number(e.target.value))} className={`mt-1 block w-24 ${inputClass}`} />
         </label>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-(--brand-surface-3)">
+      {!loaded && (
+        <p className="text-sm text-red-400">Não foi possível carregar o período. Confira as datas (máximo de 92 dias).</p>
+      )}
+
+      <div className={`overflow-x-auto rounded-lg border border-(--brand-surface-3) ${loaded ? "" : "hidden"}`}>
         <table className="w-full text-sm">
           <thead className="bg-(--brand-surface-2) text-gray-300">
             <tr>

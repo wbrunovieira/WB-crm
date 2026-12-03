@@ -56,4 +56,9 @@ describe("Origem da visita", () => {
     const a = (await create.execute({ ...base, type: "physical_visit", visitOrigin: "door_to_door" })).unwrap().activity;
     expect((await patch(a.id.toString(), { type: "meeting" })).unwrap().activity.visitOrigin).toBeUndefined();
   });
+
+  it('app antigo: "Visita porta a porta — X" sem origem vira door_to_door', async () => {
+    const r = await create.execute({ ...base, type: "physical_visit", subject: "Visita porta a porta — Academia" });
+    expect(r.unwrap().activity.visitOrigin).toBe("door_to_door");
+  });
 });

@@ -19,6 +19,14 @@ describe("ProductivityView", () => {
   });
 });
 
+describe("ProductivityView sem relatório", () => {
+  it("mantém os campos de data para corrigir o período", () => {
+    render(<ProductivityView report={null} from="2026-01-01" to="2026-12-02" />);
+    expect(screen.getByLabelText("De")).toBeTruthy();
+    expect(screen.getByText(/Não foi possível carregar/)).toBeTruthy();
+  });
+});
+
 describe("lastDaysRange", () => {
   it("usa o dia de São Paulo (23h de 02/12 ainda é 02/12)", () => {
     expect(lastDaysRange(7, new Date("2026-12-03T02:00:00Z"))).toEqual({ from: "2026-11-26", to: "2026-12-02" });

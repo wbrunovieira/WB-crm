@@ -1,3 +1,4 @@
+import { REPLY_SUBJECT_PREFIX } from "@/domain/cadences/enterprise/reply-subject";
 import { Injectable } from "@nestjs/common";
 import { normalizeActivityType } from "@/domain/activities/enterprise/value-objects/activity-type.vo";
 import { PrismaService } from "@/infra/database/prisma.service";
@@ -416,7 +417,7 @@ export class PrismaCadencesRepository extends CadencesRepository {
         data: {
           // The reply channel is not an activity type ("instagram" → "instagram_dm").
           type: normalizeActivityType(channel === "other" ? "task" : channel),
-          subject: `Resposta recebida via ${channelLabel}`,
+          subject: `${REPLY_SUBJECT_PREFIX}${channelLabel}`,
           description: notes ?? null,
           completed: true,
           leadId,
@@ -629,7 +630,7 @@ export class PrismaCadencesRepository extends CadencesRepository {
         data: {
           // The reply channel is not an activity type ("instagram" → "instagram_dm").
           type: normalizeActivityType(channel === "other" ? "task" : channel),
-          subject: `Resposta recebida via ${channelLabel}`,
+          subject: `${REPLY_SUBJECT_PREFIX}${channelLabel}`,
           description: notes ?? null,
           completed: true,
           partnerId,

@@ -13,11 +13,7 @@ export default async function ProductivityPage({ searchParams }: { searchParams:
     <div className="p-8">
       <h1 className="text-3xl font-bold">Minha produtividade</h1>
       <p className="mb-6 mt-1 text-sm text-gray-500">O que foi feito em cada dia (horário de São Paulo). Clique em um número para ver quem.</p>
-      {report ? (
-        <ProductivityView report={report} from={from} to={to} />
-      ) : (
-        <p className="text-sm text-red-400">Não foi possível carregar o período. Confira as datas (máximo de 92 dias).</p>
-      )}
+      <ProductivityView report={report} from={from} to={to} />
     </div>
   );
 }

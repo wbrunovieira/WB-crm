@@ -112,6 +112,7 @@ export class PrismaActivitiesRepository extends ActivitiesRepository {
             whatsapp: true,
           },
         },
+        meeting: { select: { isPresential: true } },
         cadenceActivity: {
           select: {
             id: true,
@@ -157,6 +158,7 @@ export class PrismaActivitiesRepository extends ActivitiesRepository {
       callContactType: r.callContactType,
       meetingNoShow: r.meetingNoShow,
       visitOrigin: r.visitOrigin ?? null,
+      isPresential: r.meeting?.isPresential ?? false,
       photoKey: r.photoKey ?? null,
       gotoCallId: r.gotoCallId,
       gotoCallOutcome: r.gotoCallOutcome,

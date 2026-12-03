@@ -28,6 +28,8 @@ export interface ActivitySummary {
   callContactType: string | null;
   meetingNoShow: boolean;
   visitOrigin: string | null;
+  /** List view only: the activity of a presential meeting. */
+  isPresential?: boolean;
   photoKey: string | null;
   gotoCallId: string | null;
   gotoCallOutcome: string | null;

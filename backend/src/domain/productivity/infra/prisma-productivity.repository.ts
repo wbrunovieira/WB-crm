@@ -1,3 +1,4 @@
+import { REPLY_SUBJECT_PREFIX } from "@/domain/cadences/enterprise/reply-subject";
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { PrismaService } from "@/infra/database/prisma.service";
@@ -60,6 +61,7 @@ export class PrismaProductivityRepository extends ProductivityRepository {
         id: true, type: true, completed: true, completedAt: true, dueDate: true, createdAt: true,
         failedAt: true, skippedAt: true, gotoCallId: true, gotoCallOutcome: true, callContactType: true,
         visitOrigin: true, emailFromAddress: true, emailMessageId: true, description: true, meetingNoShow: true,
+        subject: true, cadenceActivity: { select: { id: true } }, partnerCadenceActivity: { select: { id: true } },
         meeting: { select: { isPresential: true } },
         ...ENTITY_SELECT,
       },
@@ -69,6 +71,7 @@ export class PrismaProductivityRepository extends ProductivityRepository {
       createdAt: r.createdAt, failedAt: r.failedAt, skippedAt: r.skippedAt, gotoCallId: r.gotoCallId,
       gotoCallOutcome: r.gotoCallOutcome, callContactType: r.callContactType, visitOrigin: r.visitOrigin,
       emailFromAddress: r.emailFromAddress, emailMessageId: r.emailMessageId, meetingNoShow: r.meetingNoShow,
+      isClientReply: r.subject.startsWith(REPLY_SUBJECT_PREFIX), fromCadence: !!(r.cadenceActivity ?? r.partnerCadenceActivity),
       inbound: r.type === "call" && !!r.description?.includes(INBOUND_CALL_MARK), isPresential: r.meeting?.isPresential ?? false, entity: toEntity(r),
     }));
   }
@@ -99,6 +102,7 @@ export class PrismaProductivityRepository extends ProductivityRepository {
         failedAt: null,
         meetingNoShow: false,
         emailFromAddress: null,
+        NOT: { subject: { startsWith: REPLY_SUBJECT_PREFIX } },
         AND: [
           { OR: [{ completedAt: { lt: before } }, { completedAt: null, dueDate: { lt: before } }, { completedAt: null, dueDate: null, createdAt: { lt: before } }] },
           { OR: [...linkedTo, { contact: { OR: linkedTo } }] },

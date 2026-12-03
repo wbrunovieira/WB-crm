@@ -49,7 +49,9 @@ export class CreateActivityUseCase {
     const subjectResult = ActivitySubject.create(input.subject);
     if (subjectResult.isLeft()) return left(subjectResult.value);
 
-    let visitOrigin: string | undefined;
+    // App builds from before the origin field still register spot visits with this subject.
+    const spotVisit = typeResult.value.value === "physical_visit" && input.subject?.startsWith("Visita porta a porta");
+    let visitOrigin: string | undefined = !input.visitOrigin && spotVisit ? "door_to_door" : undefined;
     if (input.visitOrigin && acceptsVisitOrigin(typeResult.value.value)) {
       const originResult = VisitOrigin.create(input.visitOrigin);
       if (originResult.isLeft()) return left(originResult.value);

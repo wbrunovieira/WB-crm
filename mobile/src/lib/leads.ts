@@ -1,5 +1,5 @@
 import type { VisitOrigin } from "./visit-origin";
-import { apiFetch } from "./api";
+import { ApiError, apiFetch } from "./api";
 import type { Place } from "./places";
 
 /** Field-capture origin tag; groups all door-to-door leads together in the CRM. */
@@ -206,7 +206,14 @@ async function completeScheduledVisit(
 ): Promise<void> {
   // A presential meeting is concluded as a meeting too, so its pending reminders are cancelled
   // and the web stops offering Cancel/Conclude. The activity PATCH below keeps the real time.
-  if (meetingId) await apiFetch(`/meetings/${meetingId}/end`, { method: "PATCH" });
+  if (meetingId) {
+    try {
+      await apiFetch(`/meetings/${meetingId}/end`, { method: "PATCH" });
+    } catch (err) {
+      // Someone else's meeting (403) or already gone (404) must not lose the visit and notes.
+      if (!(err instanceof ApiError && (err.status === 403 || err.status === 404))) throw err;
+    }
+  }
   const body: Record<string, unknown> = { completed: true, completedAt: new Date().toISOString() };
   if (notes && notes.trim()) {
     const current = await getActivityDescription(activityId);
@@ -427,6 +434,14 @@ export interface TodayVisit {
   completedAt: string | null;
 }
 
+interface DayActivity {
+  type: string;
+  isPresential?: boolean;
+}
+
+/** What counts toward the day's visits: spot visits and presential meetings. */
+const isCountedVisit = (a: DayActivity) => a.type === "physical_visit" || (a.type === "meeting" && !!a.isPresential);
+
 /** Visits logged on one local calendar day (0 = today, 1 = yesterday, ...) — powers "Meus
  *  cadastros do dia"'s day navigator. Relies on createVisitActivity setting `dueDate`. */
 export async function listVisitsForDay(daysAgo: number): Promise<TodayVisit[]> {
@@ -437,13 +452,13 @@ export async function listVisitsForDay(daysAgo: number): Promise<TodayVisit[]> {
   end.setDate(end.getDate() + 1);
 
   const activities = await apiFetch<
-    Array<{ id: string; completedAt: string | null; lead: { id: string; businessName: string } | null }>
+    Array<DayActivity & { id: string; completedAt: string | null; lead: { id: string; businessName: string } | null }>
   >(
-    `/activities?type=physical_visit&owner=mine&dateFrom=${encodeURIComponent(start.toISOString())}&dateTo=${encodeURIComponent(end.toISOString())}`,
+    `/activities?owner=mine&dateFrom=${encodeURIComponent(start.toISOString())}&dateTo=${encodeURIComponent(end.toISOString())}`,
   );
 
   return activities
-    .filter((a) => a.lead)
+    .filter((a) => a.lead && isCountedVisit(a))
     .map((a) => ({ id: a.id, leadId: a.lead!.id, businessName: a.lead!.businessName, completedAt: a.completedAt }));
 }
 
@@ -474,15 +489,15 @@ export async function listVisitCountsByDay(days: number): Promise<DayVisitCount[
   const rangeEnd = new Date(todayStart);
   rangeEnd.setDate(rangeEnd.getDate() + 1); // exclusive upper bound
 
-  const activities = await apiFetch<Array<{ completedAt: string | null; lead: unknown }>>(
-    `/activities?type=physical_visit&owner=mine&dateFrom=${encodeURIComponent(rangeStart.toISOString())}&dateTo=${encodeURIComponent(rangeEnd.toISOString())}`,
+  const activities = await apiFetch<Array<DayActivity & { completedAt: string | null; lead: unknown }>>(
+    `/activities?owner=mine&dateFrom=${encodeURIComponent(rangeStart.toISOString())}&dateTo=${encodeURIComponent(rangeEnd.toISOString())}`,
   );
 
   const counts = new Map<string, number>();
   for (const a of activities) {
     // Same "only counts as a visit if it has a lead" filter as listTodayVisits — keeps the two
     // functions' definition of "visit" consistent (they're shown side by side on today.tsx).
-    if (!a.completedAt || !a.lead) continue;
+    if (!a.completedAt || !a.lead || !isCountedVisit(a)) continue;
     const key = localDayKey(new Date(a.completedAt));
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
