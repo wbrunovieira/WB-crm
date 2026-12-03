@@ -1,3 +1,4 @@
+import { useSyncRefreshControl } from "@/components/Sync";
 import { useMemo } from "react";
 import { useBrand } from "@/theme/CompanyContext";
 import { CompanySwitcher } from "@/components/CompanySwitcher";
@@ -22,6 +23,7 @@ const MODES: Mode[] = [
 ];
 
 export default function Home() {
+  const refreshControl = useSyncRefreshControl();
   const c = useBrand();
   const styles = useMemo(() => makeStyles(c), [c]);
   const pillTone = useMemo(() => makePillTone(c), [c]);
@@ -63,7 +65,7 @@ export default function Home() {
   const goalMet = goal > 0 && todayCount >= goal;
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} refreshControl={refreshControl}>
       <CompanySwitcher />
       <View style={[styles.pill, pillTone[status.tone]]}>
         {status.tone === "muted" && <ActivityIndicator size="small" color={c.text} />}

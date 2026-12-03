@@ -1,3 +1,4 @@
+import { useSyncRefreshControl } from "@/components/Sync";
 import { useState, useMemo } from "react";
 import { useBrand } from "@/theme/CompanyContext";
 import type { BrandColors } from "@/theme";
@@ -32,6 +33,7 @@ function dayKey(daysAgo: number): string {
 }
 
 export default function TodayScreen() {
+  const refreshControl = useSyncRefreshControl();
   const c = useBrand();
   const styles = useMemo(() => makeStyles(c), [c]);
   const router = useRouter();
@@ -123,7 +125,7 @@ export default function TodayScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} refreshControl={refreshControl}>
       <View style={[styles.goalCard, goalMet && styles.goalCardMet]}>
         <View style={styles.goalHeader}>
           <Text style={styles.goalTitle}>{goalMet ? "🎉 Meta batida hoje!" : "🎯 Meta de hoje"}</Text>

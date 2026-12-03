@@ -1,3 +1,5 @@
+import { useSyncRefreshControl } from "@/components/Sync";
+import type { VisitOrigin } from "@/lib/visit-origin";
 import { useState, useMemo } from "react";
 import { useBrand } from "@/theme/CompanyContext";
 import type { BrandColors } from "@/theme";
@@ -13,6 +15,7 @@ import {
   updateLeadContact,
   logOrMergeVisit,
   findTodaysVisitId,
+  findTodaysPendingVisitId,
   type LeadDetail,
   type LeadContact,
   type LeadActivitySummary,
@@ -72,6 +75,7 @@ function contactsKey(id: string) {
 }
 
 export default function LeadDetailScreen() {
+  const refreshControl = useSyncRefreshControl();
   const c = useBrand();
   const styles = useMemo(() => makeStyles(c), [c]);
   const { id: rawId } = useLocalSearchParams<{ id: string | string[] }>();
@@ -98,9 +102,11 @@ export default function LeadDetailScreen() {
     onError: () => Alert.alert("Erro", "Não foi possível salvar. Tente novamente."),
   });
 
+  const [visitOrigin, setVisitOrigin] = useState<VisitOrigin>("door_to_door");
+
   const visitMutation = useMutation({
-    mutationFn: (vars: { businessName: string; notes: string; contactType: ContactType | ""; activities: LeadActivitySummary[] }) =>
-      logOrMergeVisit(id, vars.businessName, vars.notes || undefined, vars.contactType || undefined, vars.activities),
+    mutationFn: (vars: { businessName: string; notes: string; contactType: ContactType | ""; activities: LeadActivitySummary[]; origin: VisitOrigin }) =>
+      logOrMergeVisit(id, vars.businessName, vars.notes || undefined, vars.contactType || undefined, vars.activities, vars.origin),
     onSuccess: ({ merged, updated, closedScheduled }) => {
       queryClient.invalidateQueries({ queryKey: ["lead-detail", id] });
       // Sem isto o card continua "pendente" na tela de Visitas do dia até um refresh manual —
@@ -110,6 +116,7 @@ export default function LeadDetailScreen() {
       setLoggingVisit(false);
       setVisitNotes("");
       setVisitContactType("");
+      setVisitOrigin("door_to_door");
       // A visit was already logged today for this lead — the note was appended to it instead of
       // creating a second "Visita porta a porta" activity for the same day. If nothing was
       // actually filled in, don't claim a note was added — just acknowledge the existing visit.
@@ -158,6 +165,8 @@ export default function LeadDetailScreen() {
   // Drives "Registrar visita" vs "Adicionar observação" below — a same-day revisit (e.g. came
   // back to note something forgotten) merges into today's visit instead of creating another one.
   const hasVisitToday = !!findTodaysVisitId(lead.activities ?? []);
+  // A visit already booked for today keeps the origin it was booked with.
+  const hasBookedVisit = !hasVisitToday && !!findTodaysPendingVisitId(lead.activities ?? []);
 
   function startEdit() {
     setEdit(toEditState(lead));
@@ -189,6 +198,7 @@ export default function LeadDetailScreen() {
 
   return (
     <ScrollView
+      refreshControl={refreshControl}
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
@@ -290,7 +300,9 @@ export default function LeadDetailScreen() {
           <Text style={styles.empty}>
             {hasVisitToday
               ? "Já tem uma visita registrada hoje — toque acima para adicionar mais alguma observação a ela."
-              : "Registre a visita porta a porta e o que foi conversado."}
+              : hasBookedVisit
+                ? "Há uma visita agendada para hoje — registrar conclui ela."
+                : "Registre a visita porta a porta e o que foi conversado."}
           </Text>
         ) : (
           <View style={styles.readRows}>
@@ -301,6 +313,12 @@ export default function LeadDetailScreen() {
               placeholder="Anote os pontos que o cliente se interessou"
               multiline
             />
+            {!hasVisitToday && !hasBookedVisit && (
+              <View style={styles.chipsRow}>
+                <Chip label="Porta a porta" active={visitOrigin === "door_to_door"} onPress={() => setVisitOrigin("door_to_door")} />
+                <Chip label="Retorno" active={visitOrigin === "return_visit"} onPress={() => setVisitOrigin("return_visit")} />
+              </View>
+            )}
             <View style={styles.chipsRow}>
               <Chip
                 label="Decisor"
@@ -327,7 +345,7 @@ export default function LeadDetailScreen() {
               </Pressable>
               <Pressable
                 onPress={() =>
-                  visitMutation.mutate({ businessName: lead.businessName, notes: visitNotes, contactType: visitContactType, activities: lead.activities ?? [] })
+                  visitMutation.mutate({ businessName: lead.businessName, notes: visitNotes, contactType: visitContactType, activities: lead.activities ?? [], origin: visitOrigin })
                 }
                 hitSlop={8}
                 disabled={visitMutation.isPending}
