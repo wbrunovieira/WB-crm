@@ -27,6 +27,7 @@ export interface ActivitySummary {
   partnerId: string | null;
   callContactType: string | null;
   meetingNoShow: boolean;
+  visitOrigin: string | null;
   photoKey: string | null;
   gotoCallId: string | null;
   gotoCallOutcome: string | null;

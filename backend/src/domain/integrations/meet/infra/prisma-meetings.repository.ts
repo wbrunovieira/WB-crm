@@ -181,6 +181,7 @@ export class PrismaMeetingsRepository extends MeetingsRepository {
           data: {
             id: activityId,
             type: "meeting",
+            visitOrigin: data.visitOrigin,
             subject: `Reunião: ${data.title}`,
             description: data.description,
             dueDate: data.startAt,

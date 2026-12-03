@@ -105,7 +105,10 @@ export class FakeMeetingsRepository extends MeetingsRepository {
     return this.items.filter(m => m.ownerId === ownerId) as MeetingRecord[];
   }
 
+  public createdData: CreateMeetingData[] = [];
+
   async create(data: CreateMeetingData): Promise<MeetingRecord> {
+    this.createdData.push(data);
     const record: MeetingRecord = {
       id: Math.random().toString(36).slice(2),
       title: data.title, googleEventId: data.googleEventId ?? null,

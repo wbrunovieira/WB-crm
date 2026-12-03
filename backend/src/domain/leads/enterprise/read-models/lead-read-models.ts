@@ -74,6 +74,9 @@ export interface LeadActivity {
   contactId: string | null;
   leadContactIds: string | null;
   callContactType: string | null;
+  visitOrigin: string | null;
+  /** The activity is an in-person meeting (it has a Meeting with isPresential). */
+  isPresential: boolean;
   gotoCallId: string | null;
   gotoCallOutcome: string | null;
   gotoDuration: number | null;

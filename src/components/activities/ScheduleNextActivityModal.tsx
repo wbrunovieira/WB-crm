@@ -1,5 +1,6 @@
 "use client";
 
+import { VisitOriginSelect } from "./VisitOriginSelect";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useCreateActivity } from "@/hooks/activities/use-activities";
@@ -57,6 +58,7 @@ export function ScheduleNextActivityModal({
   const [formData, setFormData] = useState({
     type: previousActivity.type || "call",
     subject: `Follow-up: ${previousActivity.subject || ""}`,
+    visitOrigin: "",
     description: previousActivity.description || "",
     dueDate: "",
     dueTime: "",
@@ -92,6 +94,7 @@ export function ScheduleNextActivityModal({
       setFormData({
         type: previousActivity.type || "call",
         subject: `Follow-up: ${previousActivity.subject || ""}`,
+        visitOrigin: "",
         description: previousActivity.description || "",
         dueDate: "",
         dueTime: "",
@@ -122,6 +125,7 @@ export function ScheduleNextActivityModal({
     createActivity.mutate(
       {
         type: formData.type,
+        visitOrigin: formData.type === "physical_visit" ? formData.visitOrigin || null : null,
         subject: formData.subject,
         description: formData.description || undefined,
         dueDate: dueDateTime,
@@ -196,6 +200,10 @@ export function ScheduleNextActivityModal({
               <option value="linkedin">💼 LinkedIn</option>
             </select>
           </div>
+
+          {formData.type === "physical_visit" && (
+            <VisitOriginSelect value={formData.visitOrigin} onChange={(visitOrigin) => setFormData({ ...formData, visitOrigin })} />
+          )}
 
           {/* Subject */}
           <div>

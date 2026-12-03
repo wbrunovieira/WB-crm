@@ -62,6 +62,10 @@ export interface Activity {
   organization?: { id: string; name: string } | null;
   callContactType?: string | null;
   meetingNoShow?: boolean;
+  visitOrigin?: string | null;
+  isPresential?: boolean;
+  /** Computed client-side: 1st, 2nd… visit to this record. */
+  visitNumber?: number;
   gotoCallId?: string | null;
   gotoCallOutcome?: string | null;
   gotoDuration?: number | null;

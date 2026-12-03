@@ -203,6 +203,7 @@ export class MeetingsCrudController {
     contactName?: string;
     companyName?: string;
     organizerEmail?: string;
+    visitOrigin?: string;
   }) {
     const r = await this.schedulePresential.execute({
       title: body.title,
@@ -227,6 +228,7 @@ export class MeetingsCrudController {
       contactName: body.contactName,
       companyName: body.companyName,
       organizerEmail: body.organizerEmail,
+      visitOrigin: body.visitOrigin,
     });
     if (r.isLeft()) throw new BadRequestException(r.value.message);
     return serialize(r.value);

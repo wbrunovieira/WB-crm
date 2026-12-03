@@ -7,6 +7,7 @@ import { GmailPort } from "@/domain/integrations/email/application/ports/gmail.p
 import { GoogleCalendarPort } from "../ports/google-calendar.port";
 import { MeetingScheduledEvent } from "../../enterprise/events/meeting-scheduled.event";
 import { getBrandConfig, buildBrandedEmail } from "../helpers/brand-email.helper";
+import { VisitOrigin } from "@/domain/activities/enterprise/value-objects/visit-origin.vo";
 
 export interface SchedulePresentialMeetingInput {
   title: string;
@@ -32,6 +33,8 @@ export interface SchedulePresentialMeetingInput {
   contactName?: string;
   companyName?: string;
   organizerEmail?: string;
+  /** Why the visit was booked (see VisitOrigin). */
+  visitOrigin?: string;
 }
 
 @Injectable()
@@ -50,6 +53,12 @@ export class SchedulePresentialMeetingUseCase {
     input: SchedulePresentialMeetingInput,
   ): Promise<Either<Error, MeetingRecord>> {
     if (!input.title.trim()) return left(new Error("title não pode ser vazio"));
+    let visitOrigin: string | undefined;
+    if (input.visitOrigin) {
+      const originResult = VisitOrigin.create(input.visitOrigin);
+      if (originResult.isLeft()) return left(originResult.value);
+      visitOrigin = originResult.value.value;
+    }
 
     // Resolve effective attendee emails: prefer explicit attendeeEmail, fall back to attendeeEmails array
     const effectiveAttendeeEmail = input.attendeeEmail ?? input.attendeeEmails[0];
@@ -70,6 +79,7 @@ export class SchedulePresentialMeetingUseCase {
       partnerId: input.partnerId,
       description: input.description,
       createActivity: true,
+      visitOrigin,
       isPresential: true,
       location: input.location,
       confirmationMethod: input.confirmationMethod ?? "none",

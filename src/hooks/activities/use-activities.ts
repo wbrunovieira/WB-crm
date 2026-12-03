@@ -27,6 +27,7 @@ export interface ActivityPayload {
   partnerId?: string | null;
   callContactType?: string | null;
   meetingNoShow?: boolean;
+  visitOrigin?: string | null;
   gotoCallOutcome?: string | null;
   organizationId?: string | null;
   remindAt?: string | null;

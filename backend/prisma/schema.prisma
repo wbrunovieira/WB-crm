@@ -832,6 +832,9 @@ model Activity {
   skippedAt  DateTime?
   skipReason String?
 
+  /// Why an in-person visit/meeting happened: door_to_door | scheduled_by_me | scheduled_by_client | return_visit
+  visitOrigin String?
+
   remindAt   DateTime?
   remindedAt DateTime?
 

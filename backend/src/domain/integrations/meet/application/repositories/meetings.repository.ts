@@ -57,6 +57,8 @@ export interface CreateMeetingData {
   ownerId: string;
   description?: string;
   createActivity?: boolean;
+  /** Saved on the linked activity (presential meetings only). */
+  visitOrigin?: string;
   // Presential
   isPresential?: boolean;
   location?: string;

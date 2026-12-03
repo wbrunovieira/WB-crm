@@ -38,10 +38,11 @@ import { ActivityTypeIcon } from "@/components/leads/activities/activity-icons";
 import { groupUnproductiveCalls, CallGroupCard } from "@/components/leads/activities/call-grouping";
 
 import { SortableActivityItem } from "@/components/leads/activities/SortableActivityItem";
+import { withVisitNumbers } from "@/lib/visit-origin";
 export function EntityActivitiesList({
   entityId,
   entityType = "lead",
-  activities,
+  activities: rawActivities,
   activityOrder,
   leadContacts = [],
   callAnalysesMap = {},
@@ -64,6 +65,7 @@ export function EntityActivitiesList({
   // Uma variavel so decide rota e link: o resto do componente e identico para os dois lados,
   // que e justamente o ponto de compartilha-lo em vez de manter duas timelines divergindo.
   const base = entityType === "lead" ? "leads" : "organizations";
+  const activities = useMemo(() => withVisitNumbers(rawActivities), [rawActivities]);
   const ehLead = entityType === "lead";
 
   const { data: session } = useSession();
