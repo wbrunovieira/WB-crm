@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import WhatsAppActivityLog from "@/components/whatsapp/WhatsAppActivityLog";
 import PurgeActivityButton from "@/components/activities/PurgeActivityButton";
 import { ActivityTypeIcon } from "./activity-icons";
+import { visitOriginLabel } from "@/lib/visit-origin";
 import { GoToOutcomeBadge, GOTO_OUTCOME_OPTIONS } from "./goto-outcome";
 import type { Activity, LeadContact, CallAnalysisSummary, MeetAnalysisSummary, GkAnalysisSummary } from "./activity-types";
 
@@ -177,6 +178,16 @@ export function SortableActivityItem({
                 <ActivityTypeIcon type={activity.type} className="h-3.5 w-3.5" />
                 {typeConfig[activity.type]?.label ?? activity.type}
               </span>
+              {activity.visitOrigin && (
+                <span className="inline-flex items-center rounded bg-teal-500/15 px-2 py-0.5 text-xs font-medium text-teal-300">
+                  {visitOriginLabel(activity.visitOrigin)}
+                </span>
+              )}
+              {activity.visitNumber && activity.visitNumber > 1 && (
+                <span className="inline-flex items-center rounded bg-purple-500/15 px-2 py-0.5 text-xs font-medium text-purple-300">
+                  {activity.visitNumber}ª visita
+                </span>
+              )}
               {activity.type === "email" && activity.emailFromAddress && !activity.emailReplied && (
                 <span className="inline-flex items-center gap-1 rounded bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-700">
                   <Clock className="h-3 w-3" />

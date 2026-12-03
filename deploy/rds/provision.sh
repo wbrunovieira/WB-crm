@@ -72,6 +72,9 @@ if [ "${TABELAS:-0}" -eq 0 ]; then
   echo "    baseline aplicado"
 else
   echo "    banco com $TABELAS tabelas — migrate deploy"
+  # `run` reuses the existing image, whose prisma/ folder was copied at build time: without a
+  # rebuild first, new migrations are not seen and the new code starts without its columns.
+  docker compose --profile backend build backend
   docker compose --profile backend run --rm backend npx prisma migrate deploy
 fi
 docker compose --profile backend run --rm backend npx prisma migrate status 2>&1 | tail -3 | sed 's/^/    /'

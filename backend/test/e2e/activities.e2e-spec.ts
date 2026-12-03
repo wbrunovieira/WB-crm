@@ -467,6 +467,30 @@ describe("Activities API (e2e)", () => {
     });
   });
 
+  describe("Origem da visita (e2e)", () => {
+    it("grava, lê na listagem, edita e recusa origem inválida", async () => {
+      const created = await request(app.getHttpServer())
+        .post("/activities").set("Authorization", `Bearer ${token}`)
+        .send({ ...BASE_PAYLOAD, type: "physical_visit", visitOrigin: "door_to_door" });
+      expect(created.status).toBe(201);
+      expect(created.body.visitOrigin).toBe("door_to_door");
+
+      const list = await request(app.getHttpServer())
+        .get("/activities?type=physical_visit").set("Authorization", `Bearer ${token}`);
+      expect(list.body.find((a: { id: string }) => a.id === created.body.id)?.visitOrigin).toBe("door_to_door");
+
+      const patched = await request(app.getHttpServer())
+        .patch(`/activities/${created.body.id}`).set("Authorization", `Bearer ${token}`)
+        .send({ visitOrigin: "return_visit" });
+      expect(patched.body.visitOrigin).toBe("return_visit");
+
+      const bad = await request(app.getHttpServer())
+        .post("/activities").set("Authorization", `Bearer ${token}`)
+        .send({ ...BASE_PAYLOAD, type: "physical_visit", visitOrigin: "zzz" });
+      expect(bad.status).toBe(400);
+    });
+  });
+
   describe("PATCH /activities/:id", () => {
     it("atualiza campos da atividade", async () => {
       const created = await request(app.getHttpServer())

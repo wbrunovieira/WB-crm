@@ -133,7 +133,8 @@ export function ActivityCalendar() {
     });
   });
 
-  const todayStr = now.toISOString().split("T")[0];
+  // The days come grouped as seen in São Paulo, so "today" must be too.
+  const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 
   const handleMouseEnter = (e: React.MouseEvent, day: number) => {
     const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;

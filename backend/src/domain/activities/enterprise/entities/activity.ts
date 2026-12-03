@@ -48,6 +48,8 @@ export interface ActivityProps {
   gotoDuration?: number;
   callContactType?: string;
   meetingNoShow: boolean;
+  /** Why an in-person visit/meeting happened (see VisitOrigin). */
+  visitOrigin?: string;
 
   // Field capture (mobile app "foto da fachada")
   photoKey?: string; // S3 key
@@ -110,6 +112,7 @@ export class Activity extends AggregateRoot<ActivityProps> {
   get gotoDuration()         { return this.props.gotoDuration; }
   get callContactType()      { return this.props.callContactType; }
   get meetingNoShow()        { return this.props.meetingNoShow; }
+  get visitOrigin()          { return this.props.visitOrigin; }
   get photoKey()             { return this.props.photoKey; }
   get emailCampaignSendId()  { return this.props.emailCampaignSendId; }
   get emailCampaignId()      { return this.props.emailCampaignId; }

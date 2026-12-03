@@ -1,5 +1,6 @@
 "use client";
 
+import { VisitOriginSelect } from "./VisitOriginSelect";
 import { useState, useRef, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCreateActivity, useUpdateActivity } from "@/hooks/activities/use-activities";
@@ -52,6 +53,7 @@ type Activity = {
   organizationId?: string | null;
   callContactType?: string | null;
   meetingNoShow?: boolean;
+  visitOrigin?: string | null;
 };
 
 type ActivityFormProps = {
@@ -193,6 +195,7 @@ export default function ActivityForm({
 
   const [formData, setFormData] = useState({
     type: activity?.type || "task",
+    visitOrigin: activity?.visitOrigin || "",
     subject: activity?.subject || "",
     description: activity?.description || "",
     dueDate: activity?.dueDate
@@ -256,6 +259,9 @@ export default function ActivityForm({
       leadId: formData.leadId || null,
       organizationId: formData.organizationId || null,
       callContactType: formData.type === "call" ? formData.callContactType : null,
+      // Left out for other types so editing a presential meeting keeps its origin; the API
+      // clears it by itself when the type stops being a visit.
+      visitOrigin: formData.type === "physical_visit" ? formData.visitOrigin || null : undefined,
       meetingNoShow: formData.type === "meeting" ? formData.meetingNoShow : false,
       remindAt: formData.remindEnabled && formData.remindDate
         ? new Date(formData.remindDate + "T" + (formData.remindTime || "09:00") + ":00").toISOString()
@@ -335,6 +341,10 @@ export default function ActivityForm({
           <option value="linkedin">💼 LinkedIn</option>
         </select>
       </div>
+
+      {formData.type === "physical_visit" && (
+        <VisitOriginSelect value={formData.visitOrigin} onChange={(visitOrigin) => setFormData({ ...formData, visitOrigin })} />
+      )}
 
       {/* Tipo de contato — ligações */}
       {formData.type === "call" && (

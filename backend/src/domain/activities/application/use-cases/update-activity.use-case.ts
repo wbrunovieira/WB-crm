@@ -4,6 +4,7 @@ import { ActivitiesRepository } from "../repositories/activities.repository";
 import { TriggerCallAnalysisUseCase } from "@/domain/integrations/call-analysis/application/use-cases/trigger-call-analysis.use-case";
 import type { Activity } from "../../enterprise/entities/activity";
 import { ActivityType } from "../../enterprise/value-objects/activity-type.vo";
+import { VisitOrigin, acceptsVisitOrigin } from "../../enterprise/value-objects/visit-origin.vo";
 
 export interface UpdateActivityInput {
   id: string;
@@ -21,6 +22,7 @@ export interface UpdateActivityInput {
   partnerId?: string | null;
   callContactType?: string | null;
   meetingNoShow?: boolean;
+  visitOrigin?: string | null;
   gotoCallOutcome?: string | null;
   remindAt?: Date | null;
   completed?: boolean;
@@ -52,6 +54,20 @@ export class UpdateActivityUseCase {
       const typeResult = ActivityType.create(input.type);
       if (typeResult.isLeft()) return left(typeResult.value);
       updates.type = typeResult.value.value;
+    }
+    const effectiveType = updates.type ?? activity.type;
+    const typeChanged = effectiveType !== activity.type;
+    if (!acceptsVisitOrigin(effectiveType) || (typeChanged && input.visitOrigin === undefined)) {
+      // A different type makes the old origin meaningless (a visit retyped as an online meeting).
+      if (activity.visitOrigin) updates.visitOrigin = undefined;
+    } else if (input.visitOrigin !== undefined) {
+      if (!input.visitOrigin) {
+        updates.visitOrigin = undefined;
+      } else {
+        const originResult = VisitOrigin.create(input.visitOrigin);
+        if (originResult.isLeft()) return left(originResult.value);
+        updates.visitOrigin = originResult.value.value;
+      }
     }
     if (input.subject !== undefined)     updates.subject = input.subject.trim();
     if (input.description !== undefined) updates.description = input.description;

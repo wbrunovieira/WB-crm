@@ -300,4 +300,18 @@ describe("SchedulePresentialMeetingUseCase", () => {
       expect(sendCalendarInvite).not.toHaveBeenCalled();
     });
   });
+  describe("origem da visita", () => {
+    const base = { title: "Visita", startAt: new Date("2026-12-10T15:00:00Z"), attendeeEmails: [], requesterId: "u1", isPresential: true as const };
+
+    it("repassa a origem para a atividade", async () => {
+      await sut.execute({ ...base, visitOrigin: "scheduled_by_client" });
+      expect(repo.createdData[0].visitOrigin).toBe("scheduled_by_client");
+    });
+
+    it("recusa origem desconhecida sem criar a reunião", async () => {
+      const r = await sut.execute({ ...base, visitOrigin: "xyz" });
+      expect(r.isLeft()).toBe(true);
+      expect(repo.items).toHaveLength(0);
+    });
+  });
 });

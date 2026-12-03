@@ -23,6 +23,11 @@ export type Activity = {
   scheduledSendAt?: Date | string | null;
   leadContactIds?: string | null;
   callContactType?: string | null;
+  visitOrigin?: string | null;
+  isPresential?: boolean;
+  createdAt?: Date | string | null;
+  /** Computed client-side: 1st, 2nd… visit to this record. */
+  visitNumber?: number;
   gotoCallId?: string | null;
   gotoRecordingUrl?: string | null;
   gotoRecordingUrl2?: string | null;

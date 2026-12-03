@@ -23,6 +23,8 @@ export interface TodayScheduledVisit {
   type: string;
   status: TodayVisitStatus;
   dueDate: string | null;
+  /** Porta a porta, agendada ou retorno; null = sem classificação. */
+  visitOrigin: string | null;
   /** Quantas vezes a visita ja foi adiada — sai da propria descricao (ver MARCA_ADIAMENTO).
    *  Visita empurrada varias vezes e sinal de lead que nao vai fechar, e o vendedor merece
    *  ver isso sem abrir a atividade. */
@@ -41,6 +43,7 @@ export interface TodayScheduledVisit {
 }
 
 interface ActivityRow {
+  visitOrigin?: string | null;
   description?: string | null;
   id: string;
   type: string;
@@ -141,6 +144,7 @@ function mapearVisitas(activities: ActivityRow[]): TodayScheduledVisit[] {
         status,
         dueDate: a.dueDate,
         postponedCount: contarAdiamentos(a.description ?? null),
+        visitOrigin: a.visitOrigin ?? null,
         latitude: a.lead.latitude,
         longitude: a.lead.longitude,
         address: null,
@@ -158,6 +162,7 @@ function mapearVisitas(activities: ActivityRow[]): TodayScheduledVisit[] {
         status,
         dueDate: a.dueDate,
         postponedCount: contarAdiamentos(a.description ?? null),
+        visitOrigin: a.visitOrigin ?? null,
         latitude: null,
         longitude: null,
         address: {

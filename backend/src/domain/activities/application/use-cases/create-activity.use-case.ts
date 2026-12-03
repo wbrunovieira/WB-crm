@@ -4,6 +4,7 @@ import { ActivitiesRepository } from "../repositories/activities.repository";
 import { Activity } from "../../enterprise/entities/activity";
 import { ActivitySubject } from "../../enterprise/value-objects/activity-subject.vo";
 import { ActivityType } from "../../enterprise/value-objects/activity-type.vo";
+import { VisitOrigin, acceptsVisitOrigin } from "../../enterprise/value-objects/visit-origin.vo";
 
 export interface CreateActivityInput {
   ownerId: string;
@@ -21,6 +22,7 @@ export interface CreateActivityInput {
   partnerId?: string;
   callContactType?: string;
   meetingNoShow?: boolean;
+  visitOrigin?: string | null;
   remindAt?: Date;
   scheduledSendAt?: Date;
   // Campaign email fields
@@ -47,6 +49,15 @@ export class CreateActivityUseCase {
     const subjectResult = ActivitySubject.create(input.subject);
     if (subjectResult.isLeft()) return left(subjectResult.value);
 
+    // App builds from before the origin field still register spot visits with this subject.
+    const spotVisit = typeResult.value.value === "physical_visit" && input.subject?.startsWith("Visita porta a porta");
+    let visitOrigin: string | undefined = !input.visitOrigin && spotVisit ? "door_to_door" : undefined;
+    if (input.visitOrigin && acceptsVisitOrigin(typeResult.value.value)) {
+      const originResult = VisitOrigin.create(input.visitOrigin);
+      if (originResult.isLeft()) return left(originResult.value);
+      visitOrigin = originResult.value.value;
+    }
+
     const contactIds = input.contactIds && input.contactIds.length > 0
       ? input.contactIds
       : [];
@@ -62,6 +73,7 @@ export class CreateActivityUseCase {
       remindAt: input.remindAt,
       scheduledSendAt: input.scheduledSendAt,
       meetingNoShow: input.meetingNoShow ?? false,
+      visitOrigin,
       emailReplied: false,
       emailOpenCount: 0,
       emailLinkClickCount: 0,

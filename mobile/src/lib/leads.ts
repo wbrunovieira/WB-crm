@@ -1,4 +1,5 @@
-import { apiFetch } from "./api";
+import type { VisitOrigin } from "./visit-origin";
+import { ApiError, apiFetch } from "./api";
 import type { Place } from "./places";
 
 /** Field-capture origin tag; groups all door-to-door leads together in the CRM. */
@@ -56,13 +57,16 @@ export function createVisitActivity(
   businessName: string,
   notes?: string,
   contactType?: ContactType,
+  // Registering a visit on the spot means nobody was expecting the rep — the app's default.
+  visitOrigin: VisitOrigin = "door_to_door",
 ): Promise<{ id: string }> {
   const completedAt = new Date().toISOString();
   return apiFetch<{ id: string }>("/activities", {
     method: "POST",
     body: {
       type: "physical_visit",
-      subject: `Visita porta a porta — ${businessName}`,
+      subject: `${visitOrigin === "return_visit" ? "Retorno" : "Visita porta a porta"} — ${businessName}`,
+      visitOrigin,
       leadId,
       description: clean(notes),
       completed: true,
@@ -166,12 +170,17 @@ function isToday(iso: string): boolean {
   return localDayKey(new Date(iso)) === localDayKey(new Date());
 }
 
-/** Finds an already-logged physical_visit today among a lead's activities, if any — also used by
+/** An in-person visit: a physical_visit, or a presential meeting booked from the web CRM. */
+function isInPersonVisit(a: LeadActivitySummary): boolean {
+  return a.type === "physical_visit" || (a.type === "meeting" && !!a.isPresential);
+}
+
+/** Finds an already-logged visit today among a lead's activities, if any — also used by
  *  the lead detail screen to switch "Registrar visita" into "Adicionar observação" mode. Keys off
  *  `completedAt` (same field `listVisitsForDay`/`listVisitCountsByDay` use to define "a visit"),
  *  not `createdAt`, for consistency across the app. */
 export function findTodaysVisitId(activities: LeadActivitySummary[]): string | undefined {
-  return activities.find((a) => a.type === "physical_visit" && a.completedAt && isToday(a.completedAt))?.id;
+  return activities.find((a) => isInPersonVisit(a) && a.completedAt && isToday(a.completedAt))?.id;
 }
 
 /** Finds a physical_visit SCHEDULED for today that hasn't been done yet. This is the visit the
@@ -182,7 +191,7 @@ export function findTodaysVisitId(activities: LeadActivitySummary[]): string | u
  *  definition while it is still pending. */
 export function findTodaysPendingVisitId(activities: LeadActivitySummary[]): string | undefined {
   return activities.find(
-    (a) => a.type === "physical_visit" && !a.completedAt && a.dueDate && isToday(a.dueDate),
+    (a) => isInPersonVisit(a) && !a.completedAt && !a.failedAt && !a.skippedAt && a.dueDate && isToday(a.dueDate),
   )?.id;
 }
 
@@ -193,7 +202,18 @@ async function completeScheduledVisit(
   activityId: string,
   notes: string | undefined,
   contactType: ContactType | undefined,
+  meetingId?: string | null,
 ): Promise<void> {
+  // A presential meeting is concluded as a meeting too, so its pending reminders are cancelled
+  // and the web stops offering Cancel/Conclude. The activity PATCH below keeps the real time.
+  if (meetingId) {
+    try {
+      await apiFetch(`/meetings/${meetingId}/end`, { method: "PATCH" });
+    } catch (err) {
+      // Someone else's meeting (403) or already gone (404) must not lose the visit and notes.
+      if (!(err instanceof ApiError && (err.status === 403 || err.status === 404))) throw err;
+    }
+  }
   const body: Record<string, unknown> = { completed: true, completedAt: new Date().toISOString() };
   if (notes && notes.trim()) {
     const current = await getActivityDescription(activityId);
@@ -242,6 +262,7 @@ export async function logOrMergeVisit(
   notes: string | undefined,
   contactType: ContactType | undefined,
   activities: LeadActivitySummary[],
+  visitOrigin?: VisitOrigin,
 ): Promise<{ visitActivityId?: string; merged: boolean; updated: boolean; closedScheduled?: boolean }> {
   const existingVisitId = findTodaysVisitId(activities);
   if (existingVisitId) {
@@ -252,10 +273,11 @@ export async function logOrMergeVisit(
   // Criar uma atividade nova aqui deixaria a agendada pendente para sempre.
   const scheduledVisitId = findTodaysPendingVisitId(activities);
   if (scheduledVisitId) {
-    await completeScheduledVisit(scheduledVisitId, notes, contactType);
+    const meetingId = activities.find((a) => a.id === scheduledVisitId)?.meetingId;
+    await completeScheduledVisit(scheduledVisitId, notes, contactType, meetingId);
     return { visitActivityId: scheduledVisitId, merged: false, updated: true, closedScheduled: true };
   }
-  const created = await createVisitActivity(leadId, businessName, notes, contactType);
+  const created = await createVisitActivity(leadId, businessName, notes, contactType, visitOrigin);
   return { visitActivityId: created.id, merged: false, updated: true };
 }
 
@@ -412,6 +434,14 @@ export interface TodayVisit {
   completedAt: string | null;
 }
 
+interface DayActivity {
+  type: string;
+  isPresential?: boolean;
+}
+
+/** What counts toward the day's visits: spot visits and presential meetings. */
+const isCountedVisit = (a: DayActivity) => a.type === "physical_visit" || (a.type === "meeting" && !!a.isPresential);
+
 /** Visits logged on one local calendar day (0 = today, 1 = yesterday, ...) — powers "Meus
  *  cadastros do dia"'s day navigator. Relies on createVisitActivity setting `dueDate`. */
 export async function listVisitsForDay(daysAgo: number): Promise<TodayVisit[]> {
@@ -422,13 +452,13 @@ export async function listVisitsForDay(daysAgo: number): Promise<TodayVisit[]> {
   end.setDate(end.getDate() + 1);
 
   const activities = await apiFetch<
-    Array<{ id: string; completedAt: string | null; lead: { id: string; businessName: string } | null }>
+    Array<DayActivity & { id: string; completedAt: string | null; lead: { id: string; businessName: string } | null }>
   >(
-    `/activities?type=physical_visit&owner=mine&dateFrom=${encodeURIComponent(start.toISOString())}&dateTo=${encodeURIComponent(end.toISOString())}`,
+    `/activities?owner=mine&dateFrom=${encodeURIComponent(start.toISOString())}&dateTo=${encodeURIComponent(end.toISOString())}`,
   );
 
   return activities
-    .filter((a) => a.lead)
+    .filter((a) => a.lead && isCountedVisit(a))
     .map((a) => ({ id: a.id, leadId: a.lead!.id, businessName: a.lead!.businessName, completedAt: a.completedAt }));
 }
 
@@ -459,15 +489,15 @@ export async function listVisitCountsByDay(days: number): Promise<DayVisitCount[
   const rangeEnd = new Date(todayStart);
   rangeEnd.setDate(rangeEnd.getDate() + 1); // exclusive upper bound
 
-  const activities = await apiFetch<Array<{ completedAt: string | null; lead: unknown }>>(
-    `/activities?type=physical_visit&owner=mine&dateFrom=${encodeURIComponent(rangeStart.toISOString())}&dateTo=${encodeURIComponent(rangeEnd.toISOString())}`,
+  const activities = await apiFetch<Array<DayActivity & { completedAt: string | null; lead: unknown }>>(
+    `/activities?owner=mine&dateFrom=${encodeURIComponent(rangeStart.toISOString())}&dateTo=${encodeURIComponent(rangeEnd.toISOString())}`,
   );
 
   const counts = new Map<string, number>();
   for (const a of activities) {
     // Same "only counts as a visit if it has a lead" filter as listTodayVisits — keeps the two
     // functions' definition of "visit" consistent (they're shown side by side on today.tsx).
-    if (!a.completedAt || !a.lead) continue;
+    if (!a.completedAt || !a.lead || !isCountedVisit(a)) continue;
     const key = localDayKey(new Date(a.completedAt));
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
@@ -597,6 +627,13 @@ export interface LeadActivitySummary {
   // pendente para sempre (era o bug do card que nao saia de "pendente").
   dueDate?: string | null;
   completed?: boolean;
+  failedAt?: string | null;
+  skippedAt?: string | null;
+  visitOrigin?: string | null;
+  /** True for the activity of a presential meeting. */
+  isPresential?: boolean;
+  /** The meeting behind the activity, when there is one. */
+  meetingId?: string | null;
 }
 
 /** The subset of `GET /leads/:id` (LeadDetail) the field screen actually renders — the full

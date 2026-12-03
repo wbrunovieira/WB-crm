@@ -18,6 +18,7 @@ export const config = {
     "/projects/:path*",
     "/campaigns/:path*",
     "/leads/:path*",
+    "/productivity/:path*",
     "/admin/:path*",
     "/email-campaigns/:path*",
     "/email-warming/:path*",

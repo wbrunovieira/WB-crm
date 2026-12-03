@@ -1,5 +1,6 @@
 "use client";
 
+import { VisitOriginSelect } from "@/components/activities/VisitOriginSelect";
 import { useState } from "react";
 import { X, MapPin, User, Phone, Mail, Calendar, Check, Loader2, ChevronDown } from "lucide-react";
 import { useSession } from "next-auth/react";
@@ -69,6 +70,7 @@ export default function SchedulePresentialMeetingModal({
   const [duration, setDuration] = useState(60);
   const [location, setLocation] = useState(defaultLocation);
   const [description, setDescription] = useState("");
+  const [visitOrigin, setVisitOrigin] = useState("");
 
   // Contact selection
   const [selectedContact, setSelectedContact] = useState<PresentialContact | null>(
@@ -113,6 +115,7 @@ export default function SchedulePresentialMeetingModal({
     e.preventDefault();
     if (!title.trim()) { toast.error("Título obrigatório"); return; }
     if (!date || !startTime) { toast.error("Data e hora obrigatórias"); return; }
+    if (!visitOrigin) { toast.error("Escolha a origem da visita"); return; }
     if (needsEmail && !effectiveEmail) { toast.error("Email do contato obrigatório para confirmação por email"); return; }
     if (needsPhone && !effectivePhone) { toast.error("Telefone do contato obrigatório para confirmação por WhatsApp"); return; }
 
@@ -125,6 +128,7 @@ export default function SchedulePresentialMeetingModal({
         method: "POST",
         body: JSON.stringify({
           title: title.trim(),
+          visitOrigin,
           startAt: startAt.toISOString(),
           endAt: endAt.toISOString(),
           attendeeEmails: effectiveEmail ? [effectiveEmail] : [],
@@ -217,6 +221,8 @@ export default function SchedulePresentialMeetingModal({
               </select>
             </div>
           </div>
+
+          <VisitOriginSelect value={visitOrigin} onChange={setVisitOrigin} dark />
 
           {/* Location */}
           <div>

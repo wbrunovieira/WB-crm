@@ -1,3 +1,5 @@
+import { useSyncRefreshControl } from "@/components/Sync";
+import { visitOriginLabel } from "@/lib/visit-origin";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { useBrand } from "@/theme/CompanyContext";
 import type { BrandColors } from "@/theme";
@@ -105,6 +107,7 @@ function CartaoVisita({
               </View>
             </View>
             <Text style={styles.cardSubject}>{visita.subject}</Text>
+            {visita.visitOrigin && <Text style={styles.cardMeta}>{visitOriginLabel(visita.visitOrigin)}</Text>}
             <View style={styles.cardMetaRow}>
               {dueTime(visita.dueDate) && <Text style={styles.cardMeta}>⏰ {dueTime(visita.dueDate)}</Text>}
               <Text style={[styles.statusText, { color: STATUS_LABEL[visita.status].color }]}>
@@ -143,6 +146,7 @@ function CartaoVisita({
 }
 
 export default function TodayVisitsScreen() {
+  const refreshControl = useSyncRefreshControl();
   const c = useBrand();
   const styles = useMemo(() => makeStyles(c), [c]);
   const router = useRouter();
@@ -282,7 +286,7 @@ export default function TodayVisitsScreen() {
       </View>
 
       {mode === "list" ? (
-        <ScrollView contentContainerStyle={styles.listContent}>
+        <ScrollView contentContainerStyle={styles.listContent} refreshControl={refreshControl}>
           {visitsQuery.isLoading && <ActivityIndicator color={c.text} style={{ marginTop: 24 }} />}
           {visitsQuery.isError && <Text style={styles.errorText}>Não foi possível carregar as visitas de hoje.</Text>}
           {!visitsQuery.isLoading && !visitsQuery.isError && visits.length === 0 && (

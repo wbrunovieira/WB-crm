@@ -44,6 +44,7 @@ class CreateActivityDto {
   @ApiPropertyOptional() partnerId?: string;
   @ApiPropertyOptional({ enum: ["gatekeeper", "decisor"] }) callContactType?: string;
   @ApiPropertyOptional() meetingNoShow?: boolean;
+  @ApiPropertyOptional({ enum: ["door_to_door", "scheduled_by_me", "scheduled_by_client", "return_visit"] }) visitOrigin?: string;
   @ApiPropertyOptional() completed?: boolean;
   @ApiPropertyOptional() completedAt?: string;
   @ApiPropertyOptional({ description: "Data/hora ISO para o lembrete (notificar-me)" }) remindAt?: string;
@@ -68,6 +69,7 @@ class UpdateActivityDto {
   @ApiPropertyOptional() callContactType?: string;
   @ApiPropertyOptional() meetingNoShow?: boolean;
   @ApiPropertyOptional() gotoCallOutcome?: string;
+  @ApiPropertyOptional({ description: "Origem da visita; null limpa" }) visitOrigin?: string | null;
   @ApiPropertyOptional({ description: "Data/hora ISO para o lembrete (notificar-me); null limpa" }) remindAt?: string | null;
 }
 
@@ -112,6 +114,7 @@ function serializeActivity(a: Activity) {
     partnerId: a.partnerId ?? null,
     callContactType: a.callContactType ?? null,
     meetingNoShow: a.meetingNoShow,
+    visitOrigin: a.visitOrigin ?? null,
     gotoCallId: a.gotoCallId ?? null,
     gotoCallOutcome: a.gotoCallOutcome ?? null,
     createdAt: a.createdAt,

@@ -5,7 +5,8 @@ import { AppState } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, focusManager } from "@tanstack/react-query";
+import { SyncButton } from "@/components/Sync";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { queryClient } from "@/lib/query-client";
 import { drainOutbox } from "@/lib/outbox";
@@ -48,6 +49,13 @@ export default function RootLayout() {
   );
 }
 
+// React Native has no window focus events: tell react-query when the app comes back to the
+// foreground so stale data is fetched again right away.
+focusManager.setEventListener((setFocused) => {
+  const sub = AppState.addEventListener("change", (s) => setFocused(s === "active"));
+  return () => sub.remove();
+});
+
 function RootNav() {
   const c = useBrand();
   return (
@@ -60,6 +68,7 @@ function RootNav() {
             headerStyle: { backgroundColor: c.accent },
             headerTintColor: "#fff",
             headerTitleStyle: { fontWeight: "600" },
+            headerRight: () => <SyncButton />,
             contentStyle: { backgroundColor: c.bg },
           }}
         >
