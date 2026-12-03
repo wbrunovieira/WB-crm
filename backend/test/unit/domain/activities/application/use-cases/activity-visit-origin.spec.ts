@@ -51,4 +51,9 @@ describe("Origem da visita", () => {
     const a = (await create.execute({ ...base, type: "physical_visit", visitOrigin: "door_to_door" })).unwrap().activity;
     expect((await patch(a.id.toString(), { type: "call" })).unwrap().activity.visitOrigin).toBeUndefined();
   });
+
+  it("visita retipada como reunião sem informar origem perde a origem antiga", async () => {
+    const a = (await create.execute({ ...base, type: "physical_visit", visitOrigin: "door_to_door" })).unwrap().activity;
+    expect((await patch(a.id.toString(), { type: "meeting" })).unwrap().activity.visitOrigin).toBeUndefined();
+  });
 });

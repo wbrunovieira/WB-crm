@@ -14,6 +14,8 @@ export interface PartnerActivity {
   contactId: string | null;
   leadContactIds: string | null;
   callContactType: string | null;
+  visitOrigin: string | null;
+  isPresential: boolean;
   gotoCallId: string | null;
   gotoCallOutcome: string | null;
   gotoDuration: number | null;

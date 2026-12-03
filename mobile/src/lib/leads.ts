@@ -202,7 +202,11 @@ async function completeScheduledVisit(
   activityId: string,
   notes: string | undefined,
   contactType: ContactType | undefined,
+  meetingId?: string | null,
 ): Promise<void> {
+  // A presential meeting is concluded as a meeting too, so its pending reminders are cancelled
+  // and the web stops offering Cancel/Conclude. The activity PATCH below keeps the real time.
+  if (meetingId) await apiFetch(`/meetings/${meetingId}/end`, { method: "PATCH" });
   const body: Record<string, unknown> = { completed: true, completedAt: new Date().toISOString() };
   if (notes && notes.trim()) {
     const current = await getActivityDescription(activityId);
@@ -262,7 +266,8 @@ export async function logOrMergeVisit(
   // Criar uma atividade nova aqui deixaria a agendada pendente para sempre.
   const scheduledVisitId = findTodaysPendingVisitId(activities);
   if (scheduledVisitId) {
-    await completeScheduledVisit(scheduledVisitId, notes, contactType);
+    const meetingId = activities.find((a) => a.id === scheduledVisitId)?.meetingId;
+    await completeScheduledVisit(scheduledVisitId, notes, contactType, meetingId);
     return { visitActivityId: scheduledVisitId, merged: false, updated: true, closedScheduled: true };
   }
   const created = await createVisitActivity(leadId, businessName, notes, contactType, visitOrigin);
@@ -612,6 +617,8 @@ export interface LeadActivitySummary {
   visitOrigin?: string | null;
   /** True for the activity of a presential meeting. */
   isPresential?: boolean;
+  /** The meeting behind the activity, when there is one. */
+  meetingId?: string | null;
 }
 
 /** The subset of `GET /leads/:id` (LeadDetail) the field screen actually renders — the full

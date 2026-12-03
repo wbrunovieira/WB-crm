@@ -56,7 +56,9 @@ export class UpdateActivityUseCase {
       updates.type = typeResult.value.value;
     }
     const effectiveType = updates.type ?? activity.type;
-    if (!acceptsVisitOrigin(effectiveType)) {
+    const typeChanged = effectiveType !== activity.type;
+    if (!acceptsVisitOrigin(effectiveType) || (typeChanged && input.visitOrigin === undefined)) {
+      // A different type makes the old origin meaningless (a visit retyped as an online meeting).
       if (activity.visitOrigin) updates.visitOrigin = undefined;
     } else if (input.visitOrigin !== undefined) {
       if (!input.visitOrigin) {

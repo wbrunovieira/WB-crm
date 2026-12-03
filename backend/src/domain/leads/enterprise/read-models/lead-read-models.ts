@@ -77,6 +77,7 @@ export interface LeadActivity {
   visitOrigin: string | null;
   /** The activity is an in-person meeting (it has a Meeting with isPresential). */
   isPresential: boolean;
+  meetingId: string | null;
   gotoCallId: string | null;
   gotoCallOutcome: string | null;
   gotoDuration: number | null;

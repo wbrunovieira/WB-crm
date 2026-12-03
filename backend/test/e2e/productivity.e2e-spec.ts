@@ -18,6 +18,8 @@ async function cleanup() {
   await prisma.whatsAppMessage.deleteMany({ where: { ownerId: u.id } });
   await prisma.activity.deleteMany({ where: { ownerId: u.id } });
   await prisma.lead.deleteMany({ where: { ownerId: u.id } });
+  await prisma.contact.deleteMany({ where: { ownerId: u.id } });
+  await prisma.organization.deleteMany({ where: { ownerId: u.id } });
 }
 
 beforeAll(async () => {
@@ -53,6 +55,24 @@ afterAll(async () => {
 });
 
 describe("GET /productivity (e2e)", () => {
+  it("histórico pelo contato torna follow-up; só mensagem recebida antes não torna", async () => {
+    const org = await prisma.organization.create({ data: { name: "Org E2E Prod", ownerId } });
+    const contact = await prisma.contact.create({ data: { name: "Ana", organizationId: org.id, ownerId } });
+    const inboundLead = await prisma.lead.create({ data: { businessName: "Só me escreveu", ownerId } });
+    const old = new Date("2026-11-20T14:00:00Z");
+    const at = new Date("2026-12-01T16:00:00Z");
+    await prisma.activity.create({ data: { type: "call", subject: "antiga", completed: true, completedAt: old, contactId: contact.id, ownerId } });
+    await prisma.activity.create({ data: { type: "email", subject: "recebido", completed: true, completedAt: old, emailFromAddress: "x@y.com", leadId: inboundLead.id, ownerId } });
+    await prisma.activity.create({ data: { type: "call", subject: "nova", completed: true, completedAt: at, contactId: contact.id, ownerId } });
+    await prisma.activity.create({ data: { type: "call", subject: "primeira minha", completed: true, completedAt: at, leadId: inboundLead.id, ownerId } });
+
+    const res = await request(app.getHttpServer())
+      .get("/productivity?from=2026-12-01&to=2026-12-01").set("Authorization", `Bearer ${token}`).expect(200);
+    const m = res.body.days[0].metrics;
+    expect(m.followUps.items.map((i: { name: string }) => i.name)).toContain("Org E2E Prod");
+    expect(m.newLeads.items.map((i: { name: string }) => i.name)).toContain("Só me escreveu");
+  });
+
   it("401 sem token", async () => {
     await request(app.getHttpServer()).get("/productivity?from=2026-12-01&to=2026-12-02").expect(401);
   });

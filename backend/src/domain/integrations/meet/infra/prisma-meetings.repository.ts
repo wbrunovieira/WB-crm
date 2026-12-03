@@ -191,6 +191,7 @@ export class PrismaMeetingsRepository extends MeetingsRepository {
             emailLinkClickCount: 0,
             meetingNoShow: false,
             leadId: data.leadId,
+            organizationId: data.organizationId,
             contactId: data.contactId,
             dealId: data.dealId,
             partnerId: data.partnerId,

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { EndMeetingUseCase } from "@/domain/integrations/meet/application/use-cases/end-meeting.use-case";
 import { FakeMeetingsRepository } from "../../fakes/fake-meetings.repository";
+import { InMemoryScheduledEmailsRepository } from "../../fakes/in-memory-scheduled-emails.repository";
 import { MeetingNotFoundError, MeetingForbiddenError } from "@/domain/integrations/meet/application/use-cases/meetings-crud.use-cases";
 
 const OWNER = "user-001";
@@ -8,6 +9,7 @@ const OTHER = "user-002";
 
 let repo: FakeMeetingsRepository;
 let useCase: EndMeetingUseCase;
+let reminders: InMemoryScheduledEmailsRepository;
 
 const PAST_START = new Date("2026-05-11T14:00:00.000Z"); // scheduled start
 const PAST_END   = new Date("2026-05-11T15:00:00.000Z"); // scheduled end (in the past)
@@ -15,7 +17,8 @@ const FUTURE_END = new Date(Date.now() + 2 * 60 * 60 * 1000); // end still in th
 
 beforeEach(() => {
   repo = new FakeMeetingsRepository();
-  useCase = new EndMeetingUseCase(repo);
+  reminders = new InMemoryScheduledEmailsRepository();
+  useCase = new EndMeetingUseCase(repo, reminders);
 });
 
 describe("EndMeetingUseCase", () => {
@@ -92,6 +95,15 @@ describe("EndMeetingUseCase", () => {
       repo.addMeeting({ id: "o1", title: "Call", startAt: PAST_START, endAt: PAST_END, status: "scheduled", ownerId: OWNER, activityId: "act-2" });
       await useCase.execute({ id: "o1", requesterId: OWNER });
       expect(repo.completedActivities).toHaveLength(0);
+    });
+  });
+
+  describe("lembretes", () => {
+    it("cancela os lembretes pendentes ao concluir", async () => {
+      repo.addMeeting({ id: "r1", title: "V", startAt: PAST_START, endAt: PAST_END, status: "scheduled", ownerId: OWNER });
+      reminders.items.push({ meetingId: "r1", status: "pending" } as never);
+      await useCase.execute({ id: "r1", requesterId: OWNER });
+      expect(reminders.items[0].status).toBe("cancelled");
     });
   });
 });

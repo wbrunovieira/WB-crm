@@ -270,7 +270,7 @@ export class PrismaLeadsRepository extends LeadsRepository {
             leadContactIds: true,
             callContactType: true,
             visitOrigin: true,
-            meeting: { select: { isPresential: true } },
+            meeting: { select: { id: true, isPresential: true } },
             gotoCallId: true,
             gotoCallOutcome: true,
             gotoDuration: true,
@@ -290,7 +290,7 @@ export class PrismaLeadsRepository extends LeadsRepository {
             photoKey: true,
           },
           orderBy: { createdAt: "desc" },
-          take: 50,
+          take: 200,
         },
         secondaryCNAEs: {
           include: {
@@ -499,6 +499,7 @@ export class PrismaLeadsRepository extends LeadsRepository {
           callContactType: a.callContactType,
           visitOrigin: a.visitOrigin,
           isPresential: a.meeting?.isPresential ?? false,
+          meetingId: a.meeting?.id ?? null,
           gotoCallId: a.gotoCallId,
           gotoCallOutcome: a.gotoCallOutcome,
           gotoDuration: a.gotoDuration,

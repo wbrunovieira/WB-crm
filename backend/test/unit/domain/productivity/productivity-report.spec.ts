@@ -8,7 +8,7 @@ function act(p: Partial<ProductivityActivity> & { type: string }): ProductivityA
   return {
     id: `a${++seq}`, completed: true, completedAt: at, dueDate: at, createdAt: at, failedAt: null, skippedAt: null,
     entity: lead("1"), gotoCallId: null, gotoCallOutcome: null, callContactType: null, visitOrigin: null,
-    isPresential: false, emailFromAddress: null, ...p,
+    isPresential: false, emailFromAddress: null, emailMessageId: null, inbound: false, meetingNoShow: false, ...p,
   };
 }
 const msg = (p: Partial<ProductivityMessage> & { fromMe: boolean }): ProductivityMessage => ({
@@ -99,5 +99,28 @@ describe("relatório de produtividade", () => {
     expect(day1(r).decisionMaker.count).toBe(1);
     expect(r.totals.doorVisits).toBe(1);
     expect(r.totals.calls).toBe(1);
+  });
+
+  it("ligação recebida ou perdida não é esforço meu; se atendi, conta como resposta", () => {
+    const r = run([
+      act({ type: "call", inbound: true, gotoCallId: "g1", gotoCallOutcome: "missed" }),
+      act({ type: "call", inbound: true, gotoCallId: "g2", gotoCallOutcome: "answered", entity: lead("2") }),
+      act({ type: "call", entity: lead("2") }),
+    ]);
+    expect(day1(r).calls.count).toBe(1);
+    expect(day1(r).answeredCalls.count).toBe(0);
+    expect(day1(r).replies.items.map((i) => i.id)).toEqual(["2"]);
+    expect(day1(r).newLeads.items.map((i) => i.id)).toEqual(["2"]);
+  });
+
+  it("reunião em que o cliente não apareceu não conta como feita", () => {
+    const r = run([act({ type: "meeting", isPresential: true, meetingNoShow: true })]);
+    expect(day1(r).unclassifiedVisits.count).toBe(0);
+    expect(day1(r).newLeads.count).toBe(0);
+  });
+
+  it("tarefa de e-mail marcada à mão não dobra o e-mail realmente enviado", () => {
+    const r = run([act({ type: "email", emailMessageId: "m1" }), act({ type: "email" }), act({ type: "email", entity: lead("2") })]);
+    expect(day1(r).emails.count).toBe(2);
   });
 });

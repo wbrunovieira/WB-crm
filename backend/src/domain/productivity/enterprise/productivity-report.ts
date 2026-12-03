@@ -24,6 +24,11 @@ export interface ProductivityActivity {
   isPresential: boolean;
   /** Set on received e-mails. */
   emailFromAddress: string | null;
+  /** Set on e-mails actually sent or received through the CRM. */
+  emailMessageId: string | null;
+  /** A call the other side made (including the ones I missed). */
+  inbound: boolean;
+  meetingNoShow: boolean;
 }
 
 export interface ProductivityMessage {
@@ -106,7 +111,7 @@ class DayBucket {
   }
 }
 
-const isDone = (a: ProductivityActivity) => a.completed && !a.failedAt && !a.skippedAt;
+const isDone = (a: ProductivityActivity) => a.completed && !a.failedAt && !a.skippedAt && !a.meetingNoShow;
 
 function doneDay(a: ProductivityActivity): string {
   if (a.completedAt) return spDayKey(a.completedAt);
@@ -153,9 +158,10 @@ export function buildProductivityReport(input: ReportInput): ProductivityReport 
   }
 
   // ── Activities ──
-  const gotoCallDays = new Set(
-    input.activities.filter((a) => a.type === "call" && a.gotoCallId && a.entity && isDone(a)).map((a) => `${doneDay(a)}|${entityKey(a.entity!)}`),
-  );
+  const daysWith = (match: (a: ProductivityActivity) => boolean) =>
+    new Set(input.activities.filter((a) => a.entity && isDone(a) && match(a)).map((a) => `${doneDay(a)}|${entityKey(a.entity!)}`));
+  const gotoCallDays = daysWith((a) => a.type === "call" && !!a.gotoCallId && !a.inbound);
+  const sentEmailDays = daysWith((a) => a.type === "email" && !!a.emailMessageId && !a.emailFromAddress);
 
   for (const a of input.activities) {
     if (isBooking(a)) buckets.get(spDayKey(a.createdAt))?.add("booked", a.entity);
@@ -163,6 +169,13 @@ export function buildProductivityReport(input: ReportInput): ProductivityReport 
     const day = doneDay(a);
     const bucket = buckets.get(day);
     if (!bucket) continue;
+
+    // The client calling me is not my effort; if we talked, it counts as an answer.
+    if (a.type === "call" && a.inbound) {
+      if (a.gotoCallOutcome === "answered") bucket.addOnce("replies", a.entity);
+      if (a.callContactType === "decisor") bucket.addOnce("decisionMaker", a.entity);
+      continue;
+    }
 
     if (a.callContactType === "decisor") bucket.addOnce("decisionMaker", a.entity);
 
@@ -180,6 +193,8 @@ export function buildProductivityReport(input: ReportInput): ProductivityReport 
         bucket.addOnce("replies", a.entity);
         continue;
       }
+      // An e-mail task ticked by hand next to the e-mail really sent is the same e-mail.
+      if (!a.emailMessageId && a.entity && sentEmailDays.has(`${day}|${entityKey(a.entity)}`)) continue;
       bucket.add("emails", a.entity);
     } else if (a.type === "linkedin" || a.type === "instagram_dm") {
       bucket.add("social", a.entity);
