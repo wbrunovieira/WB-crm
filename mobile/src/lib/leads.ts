@@ -79,6 +79,33 @@ export function createVisitActivity(
   });
 }
 
+/**
+ * Books a return visit (not completed) so it shows up in "Visitas do dia" on the chosen day.
+ * Typical case: the place was closed or only opens at class time, so the rep wants to come back.
+ * Booked-but-unarranged stays door_to_door (nobody is expecting the rep); pick "return_visit"
+ * when it is a second visit to someone already met.
+ */
+export function scheduleReturnVisit(
+  leadId: string,
+  businessName: string,
+  when: Date,
+  note?: string,
+  visitOrigin: VisitOrigin = "door_to_door",
+): Promise<{ id: string }> {
+  return apiFetch<{ id: string }>("/activities", {
+    method: "POST",
+    body: {
+      type: "physical_visit",
+      subject: `Retorno — ${businessName}`,
+      visitOrigin,
+      leadId,
+      description: clean(note),
+      completed: false,
+      dueDate: when.toISOString(),
+    },
+  });
+}
+
 /** A scheduled follow-up. Same mechanism as the CRM's "Criar atividade" + 🔔 Notificar-me. */
 export interface FollowUp {
   type: string; // task | call | meeting | whatsapp

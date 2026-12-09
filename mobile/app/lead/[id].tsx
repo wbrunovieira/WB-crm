@@ -3,8 +3,9 @@ import type { VisitOrigin } from "@/lib/visit-origin";
 import { useState, useMemo } from "react";
 import { useBrand } from "@/theme/CompanyContext";
 import type { BrandColors } from "@/theme";
-import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndicator, Linking, Alert } from "react-native";
+import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndicator, Linking, Alert, Platform } from "react-native";
 import * as Clipboard from "expo-clipboard";
+import DateTimePicker from "@react-native-community/datetimepicker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
@@ -16,6 +17,7 @@ import {
   logOrMergeVisit,
   findTodaysVisitId,
   findTodaysPendingVisitId,
+  scheduleReturnVisit,
   type LeadDetail,
   type LeadContact,
   type LeadActivitySummary,
@@ -103,6 +105,41 @@ export default function LeadDetailScreen() {
   });
 
   const [visitOrigin, setVisitOrigin] = useState<VisitOrigin>("door_to_door");
+
+  // "Agendar retorno": books a pending physical_visit so the lead shows up on the chosen day's visit list.
+  const defaultReturnAt = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(19, 0, 0, 0); // many fight academies only open at class time, in the evening
+    return d;
+  };
+  const [schedulingReturn, setSchedulingReturn] = useState(false);
+  const [returnAt, setReturnAt] = useState<Date>(defaultReturnAt);
+  const [returnNote, setReturnNote] = useState("");
+  const [returnOrigin, setReturnOrigin] = useState<VisitOrigin>("door_to_door");
+
+  function setReturnDay(offsetDays: number) {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    d.setHours(returnAt.getHours(), returnAt.getMinutes(), 0, 0);
+    setReturnAt(d);
+  }
+
+  const returnMutation = useMutation({
+    mutationFn: (vars: { businessName: string }) => scheduleReturnVisit(id, vars.businessName, returnAt, returnNote, returnOrigin),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["lead-detail", id] });
+      queryClient.invalidateQueries({ queryKey: ["today-scheduled-visits"] });
+      queryClient.invalidateQueries({ queryKey: ["scheduled-visits-for-day"] });
+      queryClient.invalidateQueries({ queryKey: ["overdue-visits"] });
+      setSchedulingReturn(false);
+      setReturnNote("");
+      setReturnOrigin("door_to_door");
+      setReturnAt(defaultReturnAt());
+      Alert.alert("Retorno agendado", "Ele vai aparecer nas Visitas do dia escolhido.");
+    },
+    onError: () => Alert.alert("Erro", "Não foi possível agendar o retorno. Tente novamente."),
+  });
 
   const visitMutation = useMutation({
     mutationFn: (vars: { businessName: string; notes: string; contactType: ContactType | ""; activities: LeadActivitySummary[]; origin: VisitOrigin }) =>
@@ -353,6 +390,69 @@ export default function LeadDetailScreen() {
                 <Text style={styles.saveLink}>
                   {visitMutation.isPending ? "Salvando…" : hasVisitToday ? "💾 Adicionar" : "💾 Salvar visita"}
                 </Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.section}>Retorno</Text>
+          {!schedulingReturn && (
+            <Pressable onPress={() => setSchedulingReturn(true)} hitSlop={8}>
+              <Text style={styles.editLink}>📅 Agendar retorno</Text>
+            </Pressable>
+          )}
+        </View>
+        {!schedulingReturn ? (
+          <Text style={styles.empty}>Estava fechado ou abre só à noite? Agende para voltar em outro dia.</Text>
+        ) : (
+          <View style={styles.readRows}>
+            <View style={styles.chipsRow}>
+              <Chip label="Amanhã" active={false} onPress={() => setReturnDay(1)} />
+              <Chip label="Em 2 dias" active={false} onPress={() => setReturnDay(2)} />
+              <Chip label="Em 1 semana" active={false} onPress={() => setReturnDay(7)} />
+            </View>
+            <Text style={styles.empty}>Quando</Text>
+            {/* mode="datetime" is iOS-only (target is iPhone). */}
+            <DateTimePicker
+              value={returnAt}
+              mode="datetime"
+              display={Platform.OS === "ios" ? "compact" : "default"}
+              minimumDate={new Date()}
+              onChange={(_e, d) => d && setReturnAt(d)}
+              themeVariant="dark"
+            />
+            <Field label="Motivo (opcional)" value={returnNote} onChangeText={setReturnNote} placeholder="Ex.: fechado, só abre à noite no horário das aulas" multiline />
+            <View style={styles.chipsRow}>
+              <Chip label="Porta a porta" active={returnOrigin === "door_to_door"} onPress={() => setReturnOrigin("door_to_door")} />
+              <Chip label="Retorno" active={returnOrigin === "return_visit"} onPress={() => setReturnOrigin("return_visit")} />
+            </View>
+            <View style={styles.editActions}>
+              <Pressable
+                onPress={() => {
+                  setSchedulingReturn(false);
+                  setReturnNote("");
+                  setReturnAt(defaultReturnAt());
+                }}
+                hitSlop={8}
+                disabled={returnMutation.isPending}
+              >
+                <Text style={styles.cancelLink}>Cancelar</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  if (returnAt.getTime() <= Date.now()) {
+                    Alert.alert("Retorno", "Escolha uma data/hora futura.");
+                    return;
+                  }
+                  returnMutation.mutate({ businessName: lead.businessName });
+                }}
+                hitSlop={8}
+                disabled={returnMutation.isPending}
+              >
+                <Text style={styles.saveLink}>{returnMutation.isPending ? "Salvando…" : "💾 Agendar"}</Text>
               </Pressable>
             </View>
           </View>
