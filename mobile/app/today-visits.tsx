@@ -3,7 +3,7 @@ import { visitOriginLabel } from "@/lib/visit-origin";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { useBrand } from "@/theme/CompanyContext";
 import type { BrandColors } from "@/theme";
-import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Linking, Alert } from "react-native";
+import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Linking, Alert, Modal } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import MapView, { Marker, type Region } from "react-native-maps";
 import { useRouter } from "expo-router";
@@ -17,6 +17,14 @@ const ORG_COLOR = "#f59e0b";
 // A visit already handled must not look like one still to do — on the map it would otherwise
 // send the rep driving somewhere they had already been.
 const DONE_COLOR = "#6b7280";
+
+/** Midnight of today + N days (local time). */
+function emDiasFn(dias: number): Date {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + dias);
+  return d;
+}
 
 const STATUS_LABEL: Record<TodayVisitStatus, { label: string; color: string }> = {
   pending: { label: "Pendente", color: "#f59e0b" },
@@ -178,7 +186,10 @@ export default function TodayVisitsScreen() {
   const atrasadas = dayOffset === 0 ? (overdueQuery.data ?? []) : [];
 
   const queryClient = useQueryClient();
+  // Visit being rescheduled via "Outra data..." and the date picked so far. Kept in state (not
+  // `new Date()` per render) so the 30s/60s refetches don't reset the picker under the user's finger.
   const [escolhendoData, setEscolhendoData] = useState<string | null>(null);
+  const [dataEscolhida, setDataEscolhida] = useState<Date>(() => emDiasFn(0));
 
   const recarregar = () => {
     queryClient.invalidateQueries({ queryKey: ["today-scheduled-visits"] });
@@ -197,20 +208,22 @@ export default function TodayVisitsScreen() {
     onError: () => Alert.alert("Erro", "Não foi possível atualizar a visita. Tente novamente."),
   });
 
-  const emDias = (dias: number) => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() + dias);
-    return d;
-  };
+  const emDias = emDiasFn;
 
   // Alert nativo em vez de folha propria: sao poucas escolhas e ele aparece instantaneo, com o
   // aparelho na mao. A data mais provavel vem primeiro.
   const abrirAdiar = (v: TodayScheduledVisit) => {
     Alert.alert("Adiar visita", v.name, [
+      { text: "Hoje", onPress: () => adiar.mutate({ activityId: v.activityId, data: emDias(0) }) },
       { text: "Amanhã", onPress: () => adiar.mutate({ activityId: v.activityId, data: emDias(1) }) },
       { text: "Depois de amanhã", onPress: () => adiar.mutate({ activityId: v.activityId, data: emDias(2) }) },
-      { text: "Outra data...", onPress: () => setEscolhendoData(v.activityId) },
+      {
+        text: "Outra data...",
+        onPress: () => {
+          setDataEscolhida(emDiasFn(0));
+          setEscolhendoData(v.activityId);
+        },
+      },
       { text: "Cancelar", style: "cancel" },
     ]);
   };
@@ -318,18 +331,36 @@ export default function TodayVisitsScreen() {
           emptyLabel={dayLabel(dayOffset).toLowerCase()}
         />
       )}
-      {escolhendoData && (
-        <DateTimePicker
-          value={new Date()}
-          mode="date"
-          minimumDate={new Date()}
-          onChange={(_evento, data) => {
-            const id = escolhendoData;
-            setEscolhendoData(null);
-            if (data && id) adiar.mutate({ activityId: id, data });
-          }}
-        />
-      )}
+      <Modal visible={!!escolhendoData} transparent animationType="slide" onRequestClose={() => setEscolhendoData(null)}>
+        <View style={styles.modalFundo}>
+          <View style={styles.modalCaixa}>
+            <Text style={styles.modalTitulo}>Adiar para quando?</Text>
+            <DateTimePicker
+              value={dataEscolhida}
+              mode="date"
+              display="inline"
+              minimumDate={emDiasFn(0)}
+              themeVariant="dark"
+              onChange={(_evento, data) => data && setDataEscolhida(data)}
+            />
+            <View style={styles.modalAcoes}>
+              <Pressable onPress={() => setEscolhendoData(null)} hitSlop={8}>
+                <Text style={styles.modalCancelar}>Cancelar</Text>
+              </Pressable>
+              <Pressable
+                hitSlop={8}
+                onPress={() => {
+                  const id = escolhendoData;
+                  setEscolhendoData(null);
+                  if (id) adiar.mutate({ activityId: id, data: dataEscolhida });
+                }}
+              >
+                <Text style={styles.modalConfirmar}>Confirmar</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -475,6 +506,12 @@ const makeStyles = (c: BrandColors) => StyleSheet.create({
   cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   cardTitle: { color: "#fff", fontSize: 16, fontWeight: "600", flex: 1 },
   cardSubject: { color: c.textMuted, fontSize: 13, marginTop: 4 },
+  modalFundo: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" },
+  modalCaixa: { backgroundColor: c.bgDeep, padding: 20, paddingBottom: 36, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  modalTitulo: { color: c.textBright, fontSize: 17, fontWeight: "700", marginBottom: 8 },
+  modalAcoes: { flexDirection: "row", justifyContent: "space-between", marginTop: 12 },
+  modalCancelar: { color: c.textFaint, fontSize: 16 },
+  modalConfirmar: { color: c.accentLight, fontSize: 16, fontWeight: "700" },
   cardMeta: { color: c.textFaint, fontSize: 12, marginTop: 6 },
   kindBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, borderWidth: 1 },
   kindBadgeLead: { backgroundColor: "#0d3b36", borderColor: LEAD_COLOR },
