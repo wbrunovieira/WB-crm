@@ -18,6 +18,8 @@ import {
   findTodaysVisitId,
   findTodaysPendingVisitId,
   scheduleReturnVisit,
+  archiveLead,
+  unarchiveLead,
   type LeadDetail,
   type LeadContact,
   type LeadActivitySummary,
@@ -141,11 +143,47 @@ export default function LeadDetailScreen() {
     onError: () => Alert.alert("Erro", "Não foi possível agendar o retorno. Tente novamente."),
   });
 
+  const [archiveAfterVisit, setArchiveAfterVisit] = useState(false);
+  const [archiveReason, setArchiveReason] = useState("");
+
+  const refreshVisitLists = () => {
+    queryClient.invalidateQueries({ queryKey: ["lead-detail", id] });
+    queryClient.invalidateQueries({ queryKey: ["today-visits"] });
+    queryClient.invalidateQueries({ queryKey: ["visits-for-day"] });
+    queryClient.invalidateQueries({ queryKey: ["visit-counts"] });
+    queryClient.invalidateQueries({ queryKey: ["today-scheduled-visits"] });
+    queryClient.invalidateQueries({ queryKey: ["scheduled-visits-for-day"] });
+  };
+
+  const archiveMutation = useMutation({
+    mutationFn: (reason: string) => archiveLead(id, reason),
+    onSuccess: refreshVisitLists,
+    onError: () => Alert.alert("Erro", "Não foi possível arquivar o lead. Tente novamente."),
+  });
+  const unarchiveMutation = useMutation({
+    mutationFn: () => unarchiveLead(id),
+    onSuccess: refreshVisitLists,
+    onError: () => Alert.alert("Erro", "Não foi possível desarquivar o lead. Tente novamente."),
+  });
+
   const visitMutation = useMutation({
-    mutationFn: (vars: { businessName: string; notes: string; contactType: ContactType | ""; activities: LeadActivitySummary[]; origin: VisitOrigin }) =>
-      logOrMergeVisit(id, vars.businessName, vars.notes || undefined, vars.contactType || undefined, vars.activities, vars.origin),
-    onSuccess: ({ merged, updated, closedScheduled }) => {
-      queryClient.invalidateQueries({ queryKey: ["lead-detail", id] });
+    mutationFn: async (vars: { businessName: string; notes: string; contactType: ContactType | ""; activities: LeadActivitySummary[]; origin: VisitOrigin; archiveReason?: string }) => {
+      const result = await logOrMergeVisit(id, vars.businessName, vars.notes || undefined, vars.contactType || undefined, vars.activities, vars.origin);
+      // Archive only after the visit is safely saved; a failure here must not look like the visit failed.
+      let archived = false;
+      let archiveFailed = false;
+      if (vars.archiveReason !== undefined) {
+        try {
+          await archiveLead(id, vars.archiveReason);
+          archived = true;
+        } catch {
+          archiveFailed = true;
+        }
+      }
+      return { ...result, archived, archiveFailed };
+    },
+    onSuccess: ({ merged, updated, closedScheduled, archived, archiveFailed }) => {
+      refreshVisitLists();
       // Sem isto o card continua "pendente" na tela de Visitas do dia até um refresh manual —
       // que era exatamente o sintoma relatado.
       queryClient.invalidateQueries({ queryKey: ["today-scheduled-visits"] });
@@ -154,6 +192,8 @@ export default function LeadDetailScreen() {
       setVisitNotes("");
       setVisitContactType("");
       setVisitOrigin("door_to_door");
+      setArchiveAfterVisit(false);
+      setArchiveReason("");
       // A visit was already logged today for this lead — the note was appended to it instead of
       // creating a second "Visita porta a porta" activity for the same day. If nothing was
       // actually filled in, don't claim a note was added — just acknowledge the existing visit.
@@ -168,13 +208,15 @@ export default function LeadDetailScreen() {
           : closedScheduled
             ? "Visita concluída"
             : "Visita registrada",
-        merged
+        (merged
           ? updated
             ? "Já havia uma visita hoje — a observação foi adicionada a ela."
             : "Você já tinha registrado uma visita aqui hoje."
           : closedScheduled
             ? "A visita que estava agendada para hoje foi marcada como concluída."
-            : "A visita foi registrada com sucesso.",
+            : "A visita foi registrada com sucesso.") +
+          (archived ? "\n\nO lead foi arquivado." : "") +
+          (archiveFailed ? "\n\nMas não foi possível arquivar o lead — arquive pela tela do lead." : ""),
       );
     },
     onError: () => Alert.alert("Erro", "Não foi possível registrar a visita. Tente novamente."),
@@ -242,6 +284,11 @@ export default function LeadDetailScreen() {
     >
       <Text style={styles.name}>{lead.businessName}</Text>
       <View style={styles.badgeRow}>
+        {lead.isArchived && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>🗄️ Arquivado</Text>
+          </View>
+        )}
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{lead.status}</Text>
         </View>
@@ -368,12 +415,31 @@ export default function LeadDetailScreen() {
                 onPress={() => setVisitContactType(visitContactType === "gatekeeper" ? "" : "gatekeeper")}
               />
             </View>
+            {!lead.isArchived && (
+              <>
+                <View style={styles.chipsRow}>
+                  <Chip label="🗄️ Arquivar este lead" active={archiveAfterVisit} onPress={() => setArchiveAfterVisit((v) => !v)} />
+                </View>
+                {archiveAfterVisit && (
+                  <>
+                    <View style={styles.chipsRow}>
+                      {["Sem interesse", "Não é cliente potencial", "Fechou / encerrou"].map((r) => (
+                        <Chip key={r} label={r} active={archiveReason === r} onPress={() => setArchiveReason(r)} />
+                      ))}
+                    </View>
+                    <Field label="Motivo do arquivamento" value={archiveReason} onChangeText={setArchiveReason} placeholder="Opcional" />
+                  </>
+                )}
+              </>
+            )}
             <View style={styles.editActions}>
               <Pressable
                 onPress={() => {
                   setLoggingVisit(false);
                   setVisitNotes("");
                   setVisitContactType("");
+                  setArchiveAfterVisit(false);
+                  setArchiveReason("");
                 }}
                 hitSlop={8}
                 disabled={visitMutation.isPending}
@@ -382,7 +448,7 @@ export default function LeadDetailScreen() {
               </Pressable>
               <Pressable
                 onPress={() =>
-                  visitMutation.mutate({ businessName: lead.businessName, notes: visitNotes, contactType: visitContactType, activities: lead.activities ?? [], origin: visitOrigin })
+                  visitMutation.mutate({ businessName: lead.businessName, notes: visitNotes, contactType: visitContactType, activities: lead.activities ?? [], origin: visitOrigin, archiveReason: archiveAfterVisit ? archiveReason : undefined })
                 }
                 hitSlop={8}
                 disabled={visitMutation.isPending}
@@ -457,6 +523,45 @@ export default function LeadDetailScreen() {
             </View>
           </View>
         )}
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.section}>Arquivo</Text>
+          {lead.isArchived ? (
+            <Pressable
+              hitSlop={8}
+              disabled={unarchiveMutation.isPending}
+              onPress={() =>
+                Alert.alert("Desarquivar lead", "Ele volta para a lista de leads ativos.", [
+                  { text: "Cancelar", style: "cancel" },
+                  { text: "Desarquivar", onPress: () => unarchiveMutation.mutate() },
+                ])
+              }
+            >
+              <Text style={styles.editLink}>♻️ Desarquivar</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              hitSlop={8}
+              disabled={archiveMutation.isPending}
+              onPress={() =>
+                Alert.prompt(
+                  "Arquivar lead",
+                  "Motivo (opcional) — ex.: não é cliente potencial",
+                  [
+                    { text: "Cancelar", style: "cancel" },
+                    { text: "Arquivar", onPress: (v?: string) => archiveMutation.mutate(v ?? "") },
+                  ],
+                  "plain-text",
+                )
+              }
+            >
+              <Text style={styles.editLink}>🗄️ Arquivar</Text>
+            </Pressable>
+          )}
+        </View>
+        {lead.isArchived && !!lead.archivedReason && <Text style={styles.empty}>Motivo: {lead.archivedReason}</Text>}
       </View>
 
       <View style={styles.card}>

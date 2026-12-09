@@ -29,6 +29,8 @@ export interface TodayScheduledVisit {
    *  Visita empurrada varias vezes e sinal de lead que nao vai fechar, e o vendedor merece
    *  ver isso sem abrir a atividade. */
   postponedCount: number;
+  /** The lead was archived (e.g. not a potential client) — the visit is still listed. */
+  isArchived: boolean;
   // Leads already have coordinates (captured via GPS/Google/geocoded address); organizations
   // never do (no lat/lng column), so their raw address is carried instead, resolved on demand
   // for the map — see resolveTodayVisitPins.
@@ -148,6 +150,7 @@ function mapearVisitas(activities: ActivityRow[]): TodayScheduledVisit[] {
         status,
         dueDate: a.dueDate,
         postponedCount: contarAdiamentos(a.description ?? null),
+        isArchived: !!a.lead.isArchived,
         visitOrigin: a.visitOrigin ?? null,
         latitude: a.lead.latitude,
         longitude: a.lead.longitude,
@@ -166,6 +169,7 @@ function mapearVisitas(activities: ActivityRow[]): TodayScheduledVisit[] {
         status,
         dueDate: a.dueDate,
         postponedCount: contarAdiamentos(a.description ?? null),
+        isArchived: false,
         visitOrigin: a.visitOrigin ?? null,
         latitude: null,
         longitude: null,

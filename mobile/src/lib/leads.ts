@@ -696,11 +696,22 @@ export interface LeadDetail {
   website: string | null;
   latitude: number | null;
   longitude: number | null;
+  isArchived?: boolean;
+  archivedReason?: string | null;
   activities: LeadActivitySummary[];
 }
 
 export function getLeadDetail(id: string): Promise<LeadDetail> {
   return apiFetch<LeadDetail>(`/leads/${id}`);
+}
+
+/** Archives a lead (same endpoint as the web CRM's "Arquivar"); the reason is optional. */
+export async function archiveLead(id: string, reason?: string): Promise<void> {
+  await apiFetch(`/leads/${id}/archive`, { method: "PATCH", body: { reason: clean(reason) } });
+}
+
+export async function unarchiveLead(id: string): Promise<void> {
+  await apiFetch(`/leads/${id}/unarchive`, { method: "PATCH" });
 }
 
 export interface LeadContact {

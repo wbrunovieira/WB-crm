@@ -108,6 +108,7 @@ function CartaoVisita({
             </View>
             <Text style={styles.cardSubject}>{visita.subject}</Text>
             {visita.visitOrigin && <Text style={styles.cardMeta}>{visitOriginLabel(visita.visitOrigin)}</Text>}
+            {visita.isArchived && <Text style={styles.cardMeta}>🗄️ Lead arquivado</Text>}
             <View style={styles.cardMetaRow}>
               {dueTime(visita.dueDate) && <Text style={styles.cardMeta}>⏰ {dueTime(visita.dueDate)}</Text>}
               <Text style={[styles.statusText, { color: STATUS_LABEL[visita.status].color }]}>
