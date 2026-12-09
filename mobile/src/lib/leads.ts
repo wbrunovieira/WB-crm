@@ -432,6 +432,8 @@ export interface TodayVisit {
   leadId: string;
   businessName: string;
   completedAt: string | null;
+  /** The lead was archived after the visit (e.g. "not a potential client"). The visit still counts. */
+  isArchived: boolean;
 }
 
 interface DayActivity {
@@ -452,14 +454,27 @@ export async function listVisitsForDay(daysAgo: number): Promise<TodayVisit[]> {
   end.setDate(end.getDate() + 1);
 
   const activities = await apiFetch<
-    Array<DayActivity & { id: string; completedAt: string | null; lead: { id: string; businessName: string } | null }>
+    Array<
+      DayActivity & {
+        id: string;
+        completedAt: string | null;
+        lead: { id: string; businessName: string; isArchived?: boolean } | null;
+      }
+    >
   >(
-    `/activities?owner=mine&dateFrom=${encodeURIComponent(start.toISOString())}&dateTo=${encodeURIComponent(end.toISOString())}`,
+    // includeArchivedLeads: archiving a lead on the desktop must not erase the visit already made.
+    `/activities?owner=mine&includeArchivedLeads=true&dateFrom=${encodeURIComponent(start.toISOString())}&dateTo=${encodeURIComponent(end.toISOString())}`,
   );
 
   return activities
     .filter((a) => a.lead && isCountedVisit(a))
-    .map((a) => ({ id: a.id, leadId: a.lead!.id, businessName: a.lead!.businessName, completedAt: a.completedAt }));
+    .map((a) => ({
+      id: a.id,
+      leadId: a.lead!.id,
+      businessName: a.lead!.businessName,
+      completedAt: a.completedAt,
+      isArchived: !!a.lead!.isArchived,
+    }));
 }
 
 /** Visits logged today — the home screen's "X/Y hoje" pill and the default day shown by
@@ -490,7 +505,8 @@ export async function listVisitCountsByDay(days: number): Promise<DayVisitCount[
   rangeEnd.setDate(rangeEnd.getDate() + 1); // exclusive upper bound
 
   const activities = await apiFetch<Array<DayActivity & { completedAt: string | null; lead: unknown }>>(
-    `/activities?owner=mine&dateFrom=${encodeURIComponent(rangeStart.toISOString())}&dateTo=${encodeURIComponent(rangeEnd.toISOString())}`,
+    // includeArchivedLeads keeps archived leads' visits in the daily count, goal and streak.
+    `/activities?owner=mine&includeArchivedLeads=true&dateFrom=${encodeURIComponent(rangeStart.toISOString())}&dateTo=${encodeURIComponent(rangeEnd.toISOString())}`,
   );
 
   const counts = new Map<string, number>();

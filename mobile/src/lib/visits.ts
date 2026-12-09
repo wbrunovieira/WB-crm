@@ -52,7 +52,7 @@ interface ActivityRow {
   completed: boolean;
   failedAt: string | null;
   skippedAt: string | null;
-  lead: { id: string; businessName: string; latitude: number | null; longitude: number | null } | null;
+  lead: { id: string; businessName: string; latitude: number | null; longitude: number | null; isArchived?: boolean } | null;
   organization: {
     id: string;
     name: string;
@@ -110,9 +110,13 @@ export async function listScheduledVisitsForDay(dayOffset: number = 0): Promise<
   // No `completed` filter on purpose: the screen shows the whole day, done and pending alike.
   // Filtering to completed=false made a visit vanish the moment the rep marked it as visited —
   // precisely when they wanted to confirm they had been there.
-  const activities = await apiFetch<ActivityRow[]>(
-    `/activities?owner=mine&dateFrom=${encodeURIComponent(start.toISOString())}&dateTo=${encodeURIComponent(end.toISOString())}`,
-  );
+  // includeArchivedLeads: visits already done/attempted must stay visible after the lead is
+  // archived. Still-pending visits of an archived (dead) lead are dropped below — nothing to do there.
+  const activities = (
+    await apiFetch<ActivityRow[]>(
+      `/activities?owner=mine&includeArchivedLeads=true&dateFrom=${encodeURIComponent(start.toISOString())}&dateTo=${encodeURIComponent(end.toISOString())}`,
+    )
+  ).filter((a) => !(a.lead?.isArchived && !a.organization && visitStatus(a) === "pending"));
 
   return mapearVisitas(activities).sort((a, b) => {
     const pending = Number(b.status === "pending") - Number(a.status === "pending");

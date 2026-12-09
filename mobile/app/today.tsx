@@ -213,6 +213,7 @@ export default function TodayScreen() {
             </Text>
           )}
           <Text style={styles.badgeOk}>✅ sincronizado</Text>
+          {v.isArchived && <Text style={styles.meta}>🗄️ Lead arquivado</Text>}
         </Pressable>
       ))}
     </ScrollView>
