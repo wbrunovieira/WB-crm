@@ -9,6 +9,7 @@ import {
 import type { Activity } from "@/domain/activities/enterprise/entities/activity";
 import type { ActivitySummary, ActivityDetail } from "@/domain/activities/enterprise/read-models/activity-read-models";
 import { ActivityMapper } from "../../mappers/activities/activity.mapper";
+import { dueDateBounds, matchesDueWindow, hasTimeWindow } from "@/domain/activities/enterprise/due-window";
 import { sortActivitiesDefaultOrder } from "@/domain/activities/application/sort/default-activities-sort";
 
 @Injectable()
@@ -57,28 +58,37 @@ export class PrismaActivitiesRepository extends ActivitiesRepository {
         }
       : {};
 
-    // Date filter — dateFrom/dateTo accept either a bare "YYYY-MM-DD" (end-of-day inclusive,
-    // for callers like the web date-range picker) or a full ISO datetime (used as-is, e.g. the
-    // mobile app's local-midnight-to-next-midnight range). Concatenating "T23:59:59.999Z" onto
-    // an already-full ISO string (which has its own trailing "Z") produced an invalid Date and
-    // crashed Prisma with a 500 — this only ever surfaced for full-ISO callers.
-    const dateFilter =
-      filters.dateFrom || filters.dateTo
-        ? {
-            dueDate: {
-              ...(filters.dateFrom && { gte: new Date(filters.dateFrom) }),
-              ...(filters.dateTo && {
-                lte: filters.dateTo.includes("T") ? new Date(filters.dateTo) : new Date(`${filters.dateTo}T23:59:59.999Z`),
-              }),
-            },
-          }
-        : {};
+    // Date filter — dateFrom/dateTo accept a bare "YYYY-MM-DD" (a São Paulo calendar day, both
+    // ends inclusive) or a full ISO datetime (used as-is, e.g. the mobile app's local-midnight
+    // range). The DB gets loose bounds; the exact São Paulo day and the time-of-day window are
+    // applied in memory below (Prisma cannot extract the hour in a timezone).
+    const window = {
+      dateFrom: filters.dateFrom,
+      dateTo: filters.dateTo,
+      timeFrom: filters.timeFrom,
+      timeTo: filters.timeTo,
+    };
+    const bounds = dueDateBounds(window);
+    const dateFilter = bounds ? { dueDate: bounds } : {};
+
+    // Lead filters (segment / city / state). Segment is free text, so one option stands for
+    // every stored spelling that trims and lowercases to the same value.
+    const leadConditions: object[] = [];
+    if (filters.segment === "__none__") {
+      const blanks = await this.segmentVariants("");
+      leadConditions.push({ OR: [{ segment: null }, { segment: { in: blanks } }] });
+    } else if (filters.segment) {
+      leadConditions.push({ segment: { in: await this.segmentVariants(filters.segment) } });
+    }
+    if (filters.city?.trim()) leadConditions.push({ city: { contains: filters.city.trim(), mode: "insensitive" as const } });
+    if (filters.state?.trim()) leadConditions.push({ state: { equals: filters.state.trim(), mode: "insensitive" as const } });
+    const leadFilter = leadConditions.length ? { AND: leadConditions.map((c) => ({ lead: c })) } : {};
 
     // Ordering
     type OrderClause = Record<string, string | Record<string, string>>;
     const orderBy: OrderClause[] = this.buildOrderBy(filters.sortBy);
 
-    const rows = await this.prisma.activity.findMany({
+    const dbRows = await this.prisma.activity.findMany({
       where: {
         ...ownerFilter,
         ...(archivedLeadFilter as object),
@@ -92,12 +102,13 @@ export class PrismaActivitiesRepository extends ActivitiesRepository {
         ...(filters.leadSearch && { lead: { businessName: { contains: filters.leadSearch, mode: "insensitive" as const } } }),
         ...outcomeFilter,
         ...dateFilter,
+        ...leadFilter,
       },
       include: {
         owner: { select: { id: true, name: true, email: true } },
         deal: { select: { id: true, title: true, organization: { select: { id: true, name: true } } } },
         contact: { select: { id: true, name: true, organization: { select: { id: true, name: true } }, partner: { select: { id: true, name: true } } } },
-        lead: { select: { id: true, businessName: true, isArchived: true, starRating: true, latitude: true, longitude: true } },
+        lead: { select: { id: true, businessName: true, isArchived: true, starRating: true, latitude: true, longitude: true, segment: true, city: true, state: true } },
         partner: { select: { id: true, name: true } },
         organization: {
           select: {
@@ -131,6 +142,10 @@ export class PrismaActivitiesRepository extends ActivitiesRepository {
       },
       orderBy: orderBy as any,
     });
+
+    const BARE = /^\d{4}-\d{2}-\d{2}$/;
+    const needsExactWindow = BARE.test(filters.dateFrom ?? "") || BARE.test(filters.dateTo ?? "") || hasTimeWindow(window);
+    const rows = needsExactWindow ? dbRows.filter((r: any) => matchesDueWindow(r.dueDate, window)) : dbRows;
 
     const mapped: ActivitySummary[] = rows.map((r: any) => ({
       id: r.id,
@@ -219,7 +234,7 @@ export class PrismaActivitiesRepository extends ActivitiesRepository {
         owner: { select: { id: true, name: true, email: true } },
         deal: { select: { id: true, title: true, organization: { select: { id: true, name: true } } } },
         contact: { select: { id: true, name: true, organization: { select: { id: true, name: true } }, partner: { select: { id: true, name: true } } } },
-        lead: { select: { id: true, businessName: true, isArchived: true, starRating: true, latitude: true, longitude: true } },
+        lead: { select: { id: true, businessName: true, isArchived: true, starRating: true, latitude: true, longitude: true, segment: true, city: true, state: true } },
         partner: { select: { id: true, name: true } },
         organization: {
           select: {
@@ -510,6 +525,17 @@ export class PrismaActivitiesRepository extends ActivitiesRepository {
       where: { type: "email", emailThreadId: threadId, ownerId, emailFromAddress: null },
     });
     return rows.map((r) => ActivityMapper.toDomain(r));
+  }
+
+  /** Stored spellings of a segment: same value once trimmed and lowercased ("" = blank spellings). */
+  private async segmentVariants(option: string): Promise<string[]> {
+    const target = option.trim().toLocaleLowerCase("pt-BR");
+    const rows = await this.prisma.lead.findMany({
+      where: { segment: { not: null } },
+      select: { segment: true },
+      distinct: ["segment"],
+    });
+    return rows.map((r) => r.segment!).filter((v) => v.trim().toLocaleLowerCase("pt-BR") === target);
   }
 
   private buildOrderBy(sortBy?: string): Record<string, any>[] {

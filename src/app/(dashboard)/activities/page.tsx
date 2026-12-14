@@ -10,6 +10,8 @@ import DeleteActivityButton from "@/components/activities/DeleteActivityButton";
 import PurgeActivityButton from "@/components/activities/PurgeActivityButton";
 import { ActivitiesSortSelect } from "@/components/activities/ActivitiesSortSelect";
 import { ActivitiesDateFilter } from "@/components/activities/ActivitiesDateFilter";
+import { ActivitiesTimeFilter } from "@/components/activities/ActivitiesTimeFilter";
+import { ActivitiesLeadFilters } from "@/components/activities/ActivitiesLeadFilters";
 import { ShowArchivedToggle } from "@/components/activities/ShowArchivedToggle";
 import { ActivitiesLeadSearch } from "@/components/activities/ActivitiesLeadSearch";
 import { OwnerFilter } from "@/components/shared/OwnerFilter";
@@ -56,7 +58,7 @@ function getCadenceBadgeColor(name: string): string {
 export default async function ActivitiesPage({
   searchParams,
 }: {
-  searchParams: { type?: string; completed?: string; sortBy?: string; owner?: string; dateFrom?: string; dateTo?: string; showArchived?: string; outcome?: string; leadSearch?: string };
+  searchParams: { type?: string; completed?: string; sortBy?: string; owner?: string; dateFrom?: string; dateTo?: string; showArchived?: string; outcome?: string; leadSearch?: string; segment?: string; city?: string; state?: string; timeFrom?: string; timeTo?: string };
 }) {
   const session = await getServerSession(authOptions);
   const isAdmin = session?.user?.role === "admin";
@@ -76,16 +78,22 @@ export default async function ActivitiesPage({
   if (searchParams.showArchived === "true") qs.set("includeArchivedLeads", "true");
   if (searchParams.outcome) qs.set("outcome", searchParams.outcome);
   if (searchParams.leadSearch) qs.set("leadSearch", searchParams.leadSearch);
+  if (searchParams.segment) qs.set("segment", searchParams.segment);
+  if (searchParams.city) qs.set("city", searchParams.city);
+  if (searchParams.state) qs.set("state", searchParams.state);
+  if (searchParams.timeFrom) qs.set("timeFrom", searchParams.timeFrom);
+  if (searchParams.timeTo) qs.set("timeTo", searchParams.timeTo);
 
   const activities = await backendFetch<Activity[]>(`/activities${qs.toString() ? `?${qs}` : ""}`).catch(() => []);
 
   // Fetch available data for the modal
-  const [deals, contacts, leads, partners, users] = await Promise.all([
+  const [deals, contacts, leads, partners, users, segments] = await Promise.all([
     backendFetch<{ id: string; title: string }[]>("/deals").catch(() => []),
     backendFetch<ContactSummary[]>("/contacts").catch(() => []),
     backendFetch<{ leads: { id: string; businessName: string }[] }>("/leads?isProspect=false&isArchived=false&pageSize=200").then(r => r.leads).catch(() => []),
     backendFetch<{ id: string; name: string }[]>("/partners").catch(() => []),
     backendFetch<UserListItem[]>('/users').catch(() => [] as UserListItem[]),
+    backendFetch<string[]>("/leads/segments").catch(() => [] as string[]),
   ]);
 
   const availableData = {
@@ -169,10 +177,12 @@ export default async function ActivitiesPage({
           </div>
 
           {/* Date Filter, Sort, Owner */}
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-end gap-4">
+            <ActivitiesLeadFilters segments={segments} />
             <ActivitiesLeadSearch />
             <ShowArchivedToggle />
             <ActivitiesDateFilter />
+            <ActivitiesTimeFilter />
             <ActivitiesSortSelect />
             {isAdmin && users.length > 0 && (
               <OwnerFilter users={users} currentUserId={currentUserId} />
@@ -186,7 +196,7 @@ export default async function ActivitiesPage({
         <span className="inline-flex items-center rounded-lg bg-purple-100 px-3 py-1.5 text-sm font-semibold text-purple-800">
           {activities.length} {activities.length === 1 ? "atividade" : "atividades"}
         </span>
-        {(searchParams.type || searchParams.completed || searchParams.dateFrom || searchParams.dateTo || searchParams.owner || searchParams.showArchived || searchParams.outcome || searchParams.leadSearch) && (
+        {(searchParams.type || searchParams.completed || searchParams.dateFrom || searchParams.dateTo || searchParams.owner || searchParams.showArchived || searchParams.outcome || searchParams.leadSearch || searchParams.segment || searchParams.city || searchParams.state || searchParams.timeFrom || searchParams.timeTo) && (
           <span className="text-sm text-gray-500">com os filtros aplicados</span>
         )}
       </div>
@@ -415,6 +425,21 @@ export default async function ActivitiesPage({
                         </svg>
                         <span>{activity.lead.businessName}</span>
                       </Link>
+                    )}
+
+                    {activity.lead?.segment?.trim() && (
+                      <span
+                        className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700"
+                        title="Segmento do lead"
+                      >
+                        {activity.lead.segment.trim()}
+                      </span>
+                    )}
+
+                    {(activity.lead?.city || activity.lead?.state) && (
+                      <span className="text-xs text-gray-500" title="Cidade do lead">
+                        {[activity.lead.city, activity.lead.state].filter(Boolean).join(" - ")}
+                      </span>
                     )}
 
                     {activity.partner && (

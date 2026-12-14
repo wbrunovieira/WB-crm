@@ -14,6 +14,13 @@ export interface ActivityFilters {
   dateTo?: string;
   outcome?: string; // "failed" | "skipped"
   includeArchivedLeads?: boolean;
+  /** Lead filters. `segment` accepts "__none__" for leads without a segment. */
+  segment?: string;
+  city?: string;
+  state?: string;
+  /** Time of day, São Paulo "HH:mm" (timeTo exclusive). */
+  timeFrom?: string;
+  timeTo?: string;
   sortBy?: string;
 }
 

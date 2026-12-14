@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { spToday } from "@/lib/activity-time-windows";
 
 export function ActivitiesDateFilter() {
   const router = useRouter();
@@ -8,7 +9,8 @@ export function ActivitiesDateFilter() {
   const dateFrom = searchParams.get("dateFrom") || "";
   const dateTo = searchParams.get("dateTo") || "";
 
-  const today = new Date().toISOString().split("T")[0];
+  // São Paulo day — the UTC date is already "tomorrow" after 21h local.
+  const today = spToday();
   const isToday = dateFrom === today && dateTo === today;
 
   const updateParams = (from: string, to: string) => {

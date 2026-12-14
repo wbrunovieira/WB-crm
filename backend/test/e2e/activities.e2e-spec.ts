@@ -731,3 +731,59 @@ describe("Activities API (e2e)", () => {
     });
   });
 });
+
+describe("GET /activities — lead and time-of-day filters", () => {
+  const list = (qs: string) =>
+    request(app.getHttpServer()).get(`/activities?completed=false&${qs}`).set("Authorization", `Bearer ${token}`);
+
+  const makeLead = (businessName: string, data: { segment?: string; city?: string; state?: string }) =>
+    prisma.lead.create({ data: { businessName, ownerId, ...data } });
+
+  const makeActivity = (subject: string, leadId: string, dueDate: string) =>
+    prisma.activity.create({ data: { type: "call", subject, ownerId, leadId, dueDate: new Date(dueDate), completed: false } });
+
+  it("filters by segment across stored spellings and exposes it on the card payload", async () => {
+    const a = await makeLead("Academia A", { segment: " Academia de Jiu-Jitsu ", city: "Osasco", state: "SP" });
+    const b = await makeLead("Academia B", { segment: "academia de jiu-jitsu", city: "Barueri", state: "SP" });
+    const c = await makeLead("Academia C", { segment: "Musculação", city: "Osasco", state: "SP" });
+    const d = await makeLead("Sem segmento", {});
+    for (const l of [a, b, c, d]) await makeActivity(`Ligar ${l.businessName}`, l.id, "2026-12-14T18:00:00.000Z");
+
+    const res = await list(`segment=${encodeURIComponent("Academia de Jiu-Jitsu")}`);
+    expect(res.status).toBe(200);
+    expect(res.body.map((x: { subject: string }) => x.subject).sort()).toEqual(["Ligar Academia A", "Ligar Academia B"]);
+    expect(res.body[0].lead.segment).toBeTruthy();
+    expect(res.body[0].lead.city).toBeTruthy();
+
+    const none = await list("segment=__none__");
+    expect(none.body.map((x: { subject: string }) => x.subject)).toEqual(["Ligar Sem segmento"]);
+  });
+
+  it("filters by city (contains, case-insensitive) and state", async () => {
+    const osasco = await makeLead("Osasco Gym", { city: "Osasco", state: "SP" });
+    const rio = await makeLead("Rio Gym", { city: "Rio de Janeiro", state: "RJ" });
+    await makeActivity("Ligar Osasco", osasco.id, "2026-12-14T18:00:00.000Z");
+    await makeActivity("Ligar Rio", rio.id, "2026-12-14T18:00:00.000Z");
+
+    expect((await list("city=osas")).body.map((x: { subject: string }) => x.subject)).toEqual(["Ligar Osasco"]);
+    expect((await list("state=rj")).body.map((x: { subject: string }) => x.subject)).toEqual(["Ligar Rio"]);
+  });
+
+  it("filters by São Paulo day and time of day (afternoon call list)", async () => {
+    const lead = await makeLead("Horários Gym", { segment: "Musculação" });
+    // São Paulo is UTC-3: 15:00 SP, 20:00 SP and 22:30 SP on 14/12 (the last is already 15/12 in UTC).
+    await makeActivity("Tarde", lead.id, "2026-12-14T18:00:00.000Z");
+    await makeActivity("Noite cedo", lead.id, "2026-12-14T23:00:00.000Z");
+    await makeActivity("Noite tarde", lead.id, "2026-12-15T01:30:00.000Z");
+    await makeActivity("Ontem à noite", lead.id, "2026-12-14T01:30:00.000Z"); // 13/12 22:30 SP
+
+    const day = await list("dateFrom=2026-12-14&dateTo=2026-12-14");
+    expect(day.body.map((x: { subject: string }) => x.subject).sort()).toEqual(["Noite cedo", "Noite tarde", "Tarde"]);
+
+    const afternoon = await list("dateFrom=2026-12-14&dateTo=2026-12-14&timeFrom=12:00&timeTo=18:00");
+    expect(afternoon.body.map((x: { subject: string }) => x.subject)).toEqual(["Tarde"]);
+
+    const evening = await list("dateFrom=2026-12-14&dateTo=2026-12-14&timeFrom=18:00&timeTo=24:00");
+    expect(evening.body.map((x: { subject: string }) => x.subject).sort()).toEqual(["Noite cedo", "Noite tarde"]);
+  });
+});

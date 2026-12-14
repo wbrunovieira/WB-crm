@@ -57,7 +57,7 @@ export interface Activity {
   contact?: ActivityContact | null;
   contacts?: ActivityContact[];
   deal?: ActivityDeal | null;
-  lead?: { id: string; businessName: string } | null;
+  lead?: { id: string; businessName: string; segment?: string | null; city?: string | null; state?: string | null } | null;
   partner?: ActivityPartner | null;
   organization?: { id: string; name: string } | null;
   callContactType?: string | null;

@@ -160,6 +160,11 @@ export class ActivitiesController {
   @ApiQuery({ name: "outcome", required: false, enum: ["failed", "skipped"] })
   @ApiQuery({ name: "includeArchivedLeads", required: false, type: Boolean })
   @ApiQuery({ name: "leadSearch", required: false, description: "Busca por nome do lead" })
+  @ApiQuery({ name: "segment", required: false, description: "Segmento do lead (\"__none__\" = sem segmento)" })
+  @ApiQuery({ name: "city", required: false, description: "Cidade do lead (contém, sem diferenciar maiúsculas)" })
+  @ApiQuery({ name: "state", required: false, description: "UF do lead" })
+  @ApiQuery({ name: "timeFrom", required: false, description: "Horário inicial HH:mm (São Paulo)" })
+  @ApiQuery({ name: "timeTo", required: false, description: "Horário final HH:mm, exclusivo (São Paulo)" })
   @ApiQuery({ name: "sortBy", required: false })
   async list(
     @Query("type") type?: string,
@@ -175,6 +180,11 @@ export class ActivitiesController {
     @Query("includeArchivedLeads") includeArchivedLeads?: string,
     @Query("leadSearch") leadSearch?: string,
     @Query("sortBy") sortBy?: string,
+    @Query("segment") segment?: string,
+    @Query("city") city?: string,
+    @Query("state") state?: string,
+    @Query("timeFrom") timeFrom?: string,
+    @Query("timeTo") timeTo?: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
     const result = await this.getActivities.execute({
@@ -195,6 +205,11 @@ export class ActivitiesController {
         includeArchivedLeads: includeArchivedLeads === "true",
         leadSearch,
         sortBy,
+        segment,
+        city,
+        state,
+        timeFrom,
+        timeTo,
       },
     });
     return result.unwrap().activities;
