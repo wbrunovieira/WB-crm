@@ -37,6 +37,8 @@ const file = process.argv[2];
 const APPLY = process.argv.includes("--apply");
 const SESSION_WINDOW_MS = 2 * 60 * 60 * 1000;
 const ownerId = process.env.EVOLUTION_DEFAULT_OWNER_ID;
+// The instance's own number: server alerts sent to itself are not conversations.
+const SKIP_PHONES = (process.env.SKIP_PHONES ?? "5511982864581").split(",");
 
 // Same logic as phoneVariations() in phone-matcher.service.ts (including the 9th digit).
 function phoneVariations(phone) {
@@ -148,6 +150,7 @@ async function main() {
     if (!text) { stats.noText++; continue; }
 
     const phone = jid.split("@")[0].replace(/\D/g, "");
+    if (SKIP_PHONES.includes(phone)) { stats.noJid++; continue; }
     const entity = await match(phone);
     if (!entity) { stats.noMatch++; continue; }
 
