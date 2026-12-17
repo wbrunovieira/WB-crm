@@ -1,6 +1,7 @@
 "use client";
 
 import { VisitOriginSelect } from "./VisitOriginSelect";
+import { dealsForContext } from "@/lib/activities/deals-for-context";
 import { useState, useRef, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCreateActivity, useUpdateActivity } from "@/hooks/activities/use-activities";
@@ -16,6 +17,9 @@ type Contact = {
 type Deal = {
   id: string;
   title: string;
+  leadId?: string | null;
+  organizationId?: string | null;
+  contactId?: string | null;
 };
 
 type LeadContactItem = {
@@ -223,6 +227,14 @@ export default function ActivityForm({
   const [selectedLeadContactIds, setSelectedLeadContactIds] = useState<string[]>(getInitialLeadContactIds());
   const [contactSearch, setContactSearch] = useState("");
   const [showContactDropdown, setShowContactDropdown] = useState(false);
+
+  // Offer only the deals of the lead/organization/contacts already picked (all when none is).
+  const availableDeals = dealsForContext(deals, {
+    leadId: formData.leadId,
+    organizationId: formData.organizationId,
+    contactIds: selectedContactIds,
+    selectedDealId: formData.dealId,
+  });
 
   const selectedLead = formData.leadId ? leads.find((l) => l.id === formData.leadId) : null;
   const hasLeadContacts = !!selectedLead?.leadContacts?.length;
@@ -488,7 +500,7 @@ export default function ActivityForm({
           className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-primary focus:outline-none focus:ring-primary"
         >
           <option value="">Nenhum negócio</option>
-          {deals.map((deal) => (
+          {availableDeals.map((deal) => (
             <option key={deal.id} value={deal.id}>{deal.title}</option>
           ))}
         </select>
