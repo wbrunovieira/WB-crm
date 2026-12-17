@@ -40,6 +40,31 @@ export function phoneVariations(phone: string): string[] {
     variations.add('55' + digits);
   }
 
+  // Brazilian mobile numbers exist in two forms: with the extra leading 9 (DDD + 9 + 8 digits)
+  // and without it (DDD + 8 digits). WhatsApp still addresses some accounts by the legacy
+  // 8-digit JID (e.g. 554799511223) while the CRM stores the 9-digit form (+5547999511223).
+  // Without the counterpart variants the reply never matched the lead and was dropped silently.
+  const national = digits.startsWith('55') && (digits.length === 12 || digits.length === 13)
+    ? digits.slice(2)
+    : !digits.startsWith('55') && (digits.length === 10 || digits.length === 11)
+      ? digits
+      : null;
+
+  if (national) {
+    const ddd = national.slice(0, 2);
+    const subscriber = national.slice(2);
+    let counterpart: string | null = null;
+    if (subscriber.length === 9 && subscriber.startsWith('9')) {
+      counterpart = ddd + subscriber.slice(1);
+    } else if (subscriber.length === 8 && /^[6-9]/.test(subscriber)) {
+      counterpart = ddd + '9' + subscriber;
+    }
+    if (counterpart) {
+      variations.add(counterpart);
+      variations.add('55' + counterpart);
+    }
+  }
+
   return Array.from(variations).filter((v) => v.length >= 8);
 }
 

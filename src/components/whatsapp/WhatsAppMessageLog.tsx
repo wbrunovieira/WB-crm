@@ -611,11 +611,13 @@ function MessageRow({ line, token }: { line: ParsedLine; token: string }) {
           // Cor no style, nao em classe: o globals.css força `.text-gray-*` para cinza CLARO com
           // !important (tema escuro global), e o balao tem fundo claro — texto claro sobre fundo
           // claro ficava ILEGÍVEL. style inline vence !important de classe.
-          style={{ color: "#111827" }}
+          // O mesmo vale para o FUNDO: o globals.css troca `bg-white` por superficie escura com
+          // !important, entao o balao recebido ficava escuro com texto escuro (tudo preto).
+          style={{ color: "#111827", backgroundColor: line.fromMe ? "#DCF8C6" : "#FFFFFF" }}
           className={`relative w-full whitespace-pre-wrap rounded-2xl px-3 pb-5 pt-2.5 text-xs leading-relaxed shadow-sm ${
             line.fromMe
-              ? "rounded-tr-sm bg-[#DCF8C6]"
-              : "rounded-tl-sm bg-white ring-1 ring-gray-200"
+              ? "rounded-tr-sm"
+              : "rounded-tl-sm ring-1 ring-gray-200"
           }`}
         >
           {/* Text content */}

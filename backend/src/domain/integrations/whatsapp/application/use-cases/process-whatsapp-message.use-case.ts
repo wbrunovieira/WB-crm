@@ -103,7 +103,7 @@ export class ProcessWhatsAppMessageUseCase {
       try {
         const matchResult = await this.phoneMatcher.match(phone, ownerId);
         if (!matchResult) {
-          this.logger.debug("No phone match found — ignoring message", { phone, ownerId });
+          this.logger.warn("No phone match found — ignoring message", { phone, ownerId });
           return right({ ignored: true });
         }
         contactId = matchResult.contactId;

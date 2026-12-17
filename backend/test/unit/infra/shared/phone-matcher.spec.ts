@@ -59,4 +59,22 @@ describe("phoneVariations", () => {
     const v = phoneVariations("+12025551234");
     expect(v).toContain("12025551234");
   });
+
+  // --- Brazilian 9th digit: WhatsApp JID may be the legacy 8-digit form ---
+
+  it("matches a 9-digit CRM number against the legacy 8-digit WhatsApp JID", () => {
+    const fromCrm = phoneVariations("+5547999511223");
+    const fromWhatsApp = phoneVariations("554799511223");
+    expect(fromCrm.some((v) => fromWhatsApp.includes(v))).toBe(true);
+    expect(fromWhatsApp).toContain("5547999511223");
+  });
+
+  it("matches an 8-digit CRM number against the 9-digit WhatsApp JID", () => {
+    expect(phoneVariations("+554799511223")).toContain("5547999511223");
+  });
+
+  it("does not add a 9 to landline numbers (10 digits starting 2-5)", () => {
+    const v = phoneVariations("+554732221234");
+    expect(v).not.toContain("5547932221234");
+  });
 });
