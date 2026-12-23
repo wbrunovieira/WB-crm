@@ -786,4 +786,27 @@ describe("GET /activities — lead and time-of-day filters", () => {
     const evening = await list("dateFrom=2026-12-14&dateTo=2026-12-14&timeFrom=18:00&timeTo=24:00");
     expect(evening.body.map((x: { subject: string }) => x.subject).sort()).toEqual(["Noite cedo", "Noite tarde"]);
   });
+
+  it("exposes the lead's open deals count (won/lost deals do not count)", async () => {
+    const withDeal = await makeLead("Black Dan Gym", {});
+    const without = await makeLead("Sem Negócio Gym", {});
+    await makeActivity("Visita Black Dan", withDeal.id, "2026-12-14T18:00:00.000Z");
+    await makeActivity("Visita Sem Negócio", without.id, "2026-12-14T18:00:00.000Z");
+
+    const pipeline = await prisma.pipeline.create({ data: { name: "E2E Open Deals Pipeline", isDefault: false } });
+    const stage = await prisma.stage.create({ data: { name: "Prosp", order: 1, pipelineId: pipeline.id, probability: 20 } });
+    const open = await prisma.deal.create({ data: { title: "Aberto", ownerId, stageId: stage.id, leadId: withDeal.id } });
+    const won = await prisma.deal.create({ data: { title: "Ganho", ownerId, stageId: stage.id, leadId: withDeal.id, status: "won" } });
+
+    try {
+      const res = await list("dateFrom=2026-12-14&dateTo=2026-12-14");
+      const bySubject = (subject: string) => res.body.find((x: { subject: string }) => x.subject === subject);
+      expect(bySubject("Visita Black Dan").lead.openDealsCount).toBe(1);
+      expect(bySubject("Visita Sem Negócio").lead.openDealsCount).toBe(0);
+    } finally {
+      await prisma.deal.deleteMany({ where: { id: { in: [open.id, won.id] } } });
+      await prisma.stage.delete({ where: { id: stage.id } });
+      await prisma.pipeline.delete({ where: { id: pipeline.id } });
+    }
+  });
 });

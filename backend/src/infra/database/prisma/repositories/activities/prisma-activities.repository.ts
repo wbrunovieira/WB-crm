@@ -108,7 +108,7 @@ export class PrismaActivitiesRepository extends ActivitiesRepository {
         owner: { select: { id: true, name: true, email: true } },
         deal: { select: { id: true, title: true, organization: { select: { id: true, name: true } } } },
         contact: { select: { id: true, name: true, organization: { select: { id: true, name: true } }, partner: { select: { id: true, name: true } } } },
-        lead: { select: { id: true, businessName: true, isArchived: true, starRating: true, latitude: true, longitude: true, segment: true, city: true, state: true } },
+        lead: { select: { id: true, businessName: true, isArchived: true, starRating: true, latitude: true, longitude: true, segment: true, city: true, state: true, _count: { select: { deals: { where: { status: "open" } } } } } },
         partner: { select: { id: true, name: true } },
         organization: {
           select: {
@@ -193,7 +193,8 @@ export class PrismaActivitiesRepository extends ActivitiesRepository {
       owner: r.owner,
       deal: r.deal,
       contact: r.contact,
-      lead: r.lead,
+      // Open deals of the lead — lets clients flag/prioritise leads with a negotiation going.
+      lead: r.lead ? (({ _count, ...lead }: any) => ({ ...lead, openDealsCount: _count?.deals ?? 0 }))(r.lead) : null,
       partner: r.partner,
       organization: r.organization,
       cadenceActivity: r.cadenceActivity,

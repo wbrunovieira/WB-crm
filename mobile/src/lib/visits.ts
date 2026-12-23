@@ -31,6 +31,8 @@ export interface TodayScheduledVisit {
   postponedCount: number;
   /** The lead was archived (e.g. not a potential client) — the visit is still listed. */
   isArchived: boolean;
+  /** Open deals of the lead — a negotiation under way, worth visiting first. 0 for organizations. */
+  openDealsCount: number;
   // Leads already have coordinates (captured via GPS/Google/geocoded address); organizations
   // never do (no lat/lng column), so their raw address is carried instead, resolved on demand
   // for the map — see resolveTodayVisitPins.
@@ -54,7 +56,7 @@ interface ActivityRow {
   completed: boolean;
   failedAt: string | null;
   skippedAt: string | null;
-  lead: { id: string; businessName: string; latitude: number | null; longitude: number | null; isArchived?: boolean } | null;
+  lead: { id: string; businessName: string; latitude: number | null; longitude: number | null; isArchived?: boolean; openDealsCount?: number } | null;
   organization: {
     id: string;
     name: string;
@@ -120,11 +122,28 @@ export async function listScheduledVisitsForDay(dayOffset: number = 0): Promise<
     )
   ).filter((a) => !(a.lead?.isArchived && !a.organization && visitStatus(a) === "pending"));
 
-  return mapearVisitas(activities).sort((a, b) => {
+  return ordenarVisitas(mapearVisitas(activities));
+}
+
+/** Default order: pending first, then leads with an open deal (a negotiation under way goes to
+ *  the top), then the agreed time. Pure, so it is easy to reason about and to extend with other
+ *  criteria later. */
+export function ordenarVisitas(visitas: TodayScheduledVisit[]): TodayScheduledVisit[] {
+  return [...visitas].sort((a, b) => {
     const pending = Number(b.status === "pending") - Number(a.status === "pending");
     if (pending !== 0) return pending;
+    const deal = Number(b.openDealsCount > 0) - Number(a.openDealsCount > 0);
+    if (deal !== 0) return deal;
     return (a.dueDate ?? "").localeCompare(b.dueDate ?? "");
   });
+}
+
+/** Name search, ignoring case and accents ("cafe" finds "Café"). Empty term keeps everything. */
+export function filtrarVisitasPorNome(visitas: TodayScheduledVisit[], termo: string): TodayScheduledVisit[] {
+  const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const alvo = norm(termo);
+  if (!alvo) return visitas;
+  return visitas.filter((v) => norm(v.name).includes(alvo));
 }
 
 /** Converte as atividades cruas em visitas, descartando o que nao e visita/reuniao e o que nao
@@ -151,6 +170,7 @@ function mapearVisitas(activities: ActivityRow[]): TodayScheduledVisit[] {
         dueDate: a.dueDate,
         postponedCount: contarAdiamentos(a.description ?? null),
         isArchived: !!a.lead.isArchived,
+        openDealsCount: a.lead.openDealsCount ?? 0,
         visitOrigin: a.visitOrigin ?? null,
         latitude: a.lead.latitude,
         longitude: a.lead.longitude,
@@ -170,6 +190,7 @@ function mapearVisitas(activities: ActivityRow[]): TodayScheduledVisit[] {
         dueDate: a.dueDate,
         postponedCount: contarAdiamentos(a.description ?? null),
         isArchived: false,
+        openDealsCount: 0,
         visitOrigin: a.visitOrigin ?? null,
         latitude: null,
         longitude: null,

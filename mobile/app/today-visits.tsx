@@ -3,13 +3,13 @@ import { visitOriginLabel } from "@/lib/visit-origin";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { useBrand } from "@/theme/CompanyContext";
 import type { BrandColors } from "@/theme";
-import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Linking, Alert, Modal } from "react-native";
+import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Linking, Alert, Modal, TextInput } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import MapView, { Marker, type Region } from "react-native-maps";
 import { useRouter } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
-import { listScheduledVisitsForDay, listOverdueVisits, adiarVisita, desistirDaVisita, resolveTodayVisitPins, type TodayScheduledVisit, type TodayVisitStatus, type TodayVisitMapPin } from "@/lib/visits";
+import { listScheduledVisitsForDay, listOverdueVisits, adiarVisita, desistirDaVisita, filtrarVisitasPorNome, resolveTodayVisitPins, type TodayScheduledVisit, type TodayVisitStatus, type TodayVisitMapPin } from "@/lib/visits";
 
 const DEFAULT_DELTA = { latitudeDelta: 0.05, longitudeDelta: 0.05 };
 const LEAD_COLOR = "#14b8a6"; // same teal the web CRM uses for physical_visit activities
@@ -117,6 +117,11 @@ function CartaoVisita({
             <Text style={styles.cardSubject}>{visita.subject}</Text>
             {visita.visitOrigin && <Text style={styles.cardMeta}>{visitOriginLabel(visita.visitOrigin)}</Text>}
             {visita.isArchived && <Text style={styles.cardMeta}>🗄️ Lead arquivado</Text>}
+            {visita.openDealsCount > 0 && (
+              <Text style={styles.dealBadge}>
+                💼 {visita.openDealsCount === 1 ? "Negócio em aberto" : `${visita.openDealsCount} negócios em aberto`}
+              </Text>
+            )}
             <View style={styles.cardMetaRow}>
               {dueTime(visita.dueDate) && <Text style={styles.cardMeta}>⏰ {dueTime(visita.dueDate)}</Text>}
               <Text style={[styles.statusText, { color: STATUS_LABEL[visita.status].color }]}>
@@ -172,7 +177,9 @@ export default function TodayVisitsScreen() {
     queryFn: () => listScheduledVisitsForDay(dayOffset),
     refetchInterval: 30_000,
   });
-  const visits = visitsQuery.data ?? [];
+  const [busca, setBusca] = useState("");
+  const todasVisitas = visitsQuery.data ?? [];
+  const visits = filtrarVisitasPorNome(todasVisitas, busca);
 
   // Rede de seguranca. A lista do dia e estrita por data, entao uma visita nao feita fica no dia
   // dela e some da vista: esquecer de adiar equivalia a perder a visita. E justamente nos dias
@@ -183,7 +190,7 @@ export default function TodayVisitsScreen() {
     enabled: dayOffset === 0,
     refetchInterval: 60_000,
   });
-  const atrasadas = dayOffset === 0 ? (overdueQuery.data ?? []) : [];
+  const atrasadas = dayOffset === 0 ? filtrarVisitasPorNome(overdueQuery.data ?? [], busca) : [];
 
   const queryClient = useQueryClient();
   // Visit being rescheduled via "Outra data..." and the date picked so far. Kept in state (not
@@ -301,10 +308,23 @@ export default function TodayVisitsScreen() {
 
       {mode === "list" ? (
         <ScrollView contentContainerStyle={styles.listContent} refreshControl={refreshControl}>
+          <TextInput
+            value={busca}
+            onChangeText={setBusca}
+            placeholder="Buscar por nome..."
+            placeholderTextColor={c.textFaint}
+            autoCorrect={false}
+            clearButtonMode="while-editing"
+            style={styles.busca}
+          />
           {visitsQuery.isLoading && <ActivityIndicator color={c.text} style={{ marginTop: 24 }} />}
           {visitsQuery.isError && <Text style={styles.errorText}>Não foi possível carregar as visitas de hoje.</Text>}
           {!visitsQuery.isLoading && !visitsQuery.isError && visits.length === 0 && (
-            <Text style={styles.emptyText}>Nada agendado para {dayLabel(dayOffset).toLowerCase()}.</Text>
+            <Text style={styles.emptyText}>
+              {busca.trim() && todasVisitas.length > 0
+                ? `Nenhuma visita com "${busca.trim()}".`
+                : `Nada agendado para ${dayLabel(dayOffset).toLowerCase()}.`}
+            </Text>
           )}
           {atrasadas.length > 0 && (
             <>
@@ -439,6 +459,23 @@ function MapModeContent({
 }
 
 const makeStyles = (c: BrandColors) => StyleSheet.create({
+  dealBadge: {
+    color: "#34d399",
+    fontSize: 12,
+    fontWeight: "700",
+    marginTop: 4,
+  },
+  busca: {
+    backgroundColor: c.card,
+    borderColor: c.border,
+    borderWidth: 1,
+    borderRadius: 10,
+    color: c.textBright,
+    fontSize: 15,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 10,
+  },
   adiadaBadge: {
     color: "#f59e0b",
     fontSize: 11,
