@@ -54,7 +54,20 @@ export function DealProductsSection({ dealId }: DealProductsSectionProps) {
   const { confirm, dialogProps } = useConfirmDialog();
 
   // Cast to rich interface — backend returns nested product+businessLine
-  const products = rawProducts as unknown as DealProduct[];
+  // Normalised so the page never crashes if `product` is missing (older API responses were flat:
+  // productId/productName only, and reading product.businessLine blanked the whole deal page).
+  const products = (rawProducts as unknown as Array<Partial<DealProduct> & { productId?: string; productName?: string }>).map(
+    (p) =>
+      ({
+        ...p,
+        product: p.product ?? {
+          id: p.productId ?? "",
+          name: p.productName ?? "Produto",
+          description: null,
+          businessLine: { name: "Sem linha", color: null },
+        },
+      }) as DealProduct,
+  );
 
   const handleRemove = async (item: DealProduct, productName: string) => {
     const confirmed = await confirm({
@@ -159,11 +172,11 @@ export function DealProductsSection({ dealId }: DealProductsSectionProps) {
               <span
                 className="inline-block h-2 w-2 rounded-full"
                 style={{
-                  backgroundColor: item.product.businessLine.color || "var(--brand-accent)",
+                  backgroundColor: item.product?.businessLine?.color || "var(--brand-accent)",
                 }}
               />
               <span className={`text-xs font-semibold uppercase tracking-wide ${isInactive ? "text-gray-400" : "text-gray-500"}`}>
-                {item.product.businessLine.name}
+                {item.product?.businessLine?.name ?? "Sem linha"}
               </span>
               {isInactive && config && (
                 <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${config.badge}`}>

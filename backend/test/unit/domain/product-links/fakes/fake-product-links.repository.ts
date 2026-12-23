@@ -14,7 +14,7 @@ export class FakeProductLinksRepository extends ProductLinksRepository {
 
   async getLeadProducts(leadId: string): Promise<LeadProductRecord[]> {
     const map = this.leadProducts.get(leadId) ?? new Map();
-    return Array.from(map.entries()).map(([productId, d]) => ({ id: `lp-${leadId}-${productId}`, leadId, productId, createdAt: new Date(), updatedAt: new Date(), ...d }));
+    return Array.from(map.entries()).map(([productId, d]) => ({ id: `lp-${leadId}-${productId}`, leadId, productId, product: { id: productId, name: "Product", description: null, businessLine: { name: "Linha", color: null } }, createdAt: new Date(), updatedAt: new Date(), ...d }));
   }
   async addToLead(leadId: string, productId: string, data?: LeadProductData): Promise<void> {
     if (!this.leadProducts.has(leadId)) this.leadProducts.set(leadId, new Map());

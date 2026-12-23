@@ -45,6 +45,8 @@ export interface DealProductRecord extends DealProductData {
   dealId: string;
   productId: string;
   productName: string;
+  /** Nested product (with its business line) — the deal page renders the line's name/colour. */
+  product: { id: string; name: string; description: string | null; businessLine: { name: string; color: string | null } };
   status: string;
   removedAt?: Date | null;
   createdAt: Date;

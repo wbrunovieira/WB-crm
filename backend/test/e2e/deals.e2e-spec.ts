@@ -481,6 +481,39 @@ describe("Deals API (e2e)", () => {
 
   // ─── DELETE /deals/:id ─────────────────────────────────────────────────────
 
+  describe("GET /deals/:id/products", () => {
+    it("devolve o produto aninhado com a linha de negócio (a tela do deal lê product.businessLine)", async () => {
+      const created = await request(app.getHttpServer())
+        .post("/deals")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ title: "Deal Com Produto", stageId });
+      const line = await prisma.businessLine.create({ data: { name: "Linha E2E Deal", slug: `linha-e2e-deal-${Date.now()}`, color: "#112233" } });
+      const product = await prisma.product.create({ data: { name: "Produto E2E Deal", slug: `produto-e2e-deal-${Date.now()}`, businessLineId: line.id } });
+
+      try {
+        await request(app.getHttpServer())
+          .post(`/deals/${created.body.id}/products/${product.id}`)
+          .set("Authorization", `Bearer ${token}`)
+          .send({ unitPrice: 100, totalValue: 100 })
+          .expect(204);
+
+        const res = await request(app.getHttpServer())
+          .get(`/deals/${created.body.id}/products`)
+          .set("Authorization", `Bearer ${token}`);
+
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveLength(1);
+        expect(res.body[0].product.id).toBe(product.id);
+        expect(res.body[0].product.businessLine).toEqual({ name: "Linha E2E Deal", color: "#112233" });
+      } finally {
+        await prisma.dealProduct.deleteMany({ where: { dealId: created.body.id } });
+        await prisma.deal.delete({ where: { id: created.body.id } });
+        await prisma.product.delete({ where: { id: product.id } });
+        await prisma.businessLine.delete({ where: { id: line.id } });
+      }
+    });
+  });
+
   describe("DELETE /deals/:id", () => {
     it("deleta deal existente", async () => {
       const created = await request(app.getHttpServer())

@@ -61,8 +61,8 @@ export class PrismaProductLinksRepository extends ProductLinksRepository {
   }
 
   async getDealProducts(dealId: string): Promise<DealProductRecord[]> {
-    const rows = await this.prisma.dealProduct.findMany({ where: { dealId }, include: { product: { select: { name: true } } } });
-    return rows.map((r) => ({ id: r.id, dealId: r.dealId, productId: r.productId, productName: r.product.name, quantity: r.quantity, unitPrice: r.unitPrice, discount: r.discount, totalValue: r.totalValue, status: r.status, removedAt: r.removedAt, description: r.description ?? undefined, deliveryTime: r.deliveryTime ?? undefined, createdAt: r.createdAt, updatedAt: r.updatedAt }));
+    const rows = await this.prisma.dealProduct.findMany({ where: { dealId }, include: { product: { select: { id: true, name: true, description: true, businessLine: { select: { name: true, color: true } } } } } });
+    return rows.map((r) => ({ id: r.id, dealId: r.dealId, productId: r.productId, productName: r.product.name, product: { id: r.product.id, name: r.product.name, description: r.product.description, businessLine: { name: r.product.businessLine.name, color: r.product.businessLine.color } }, quantity: r.quantity, unitPrice: r.unitPrice, discount: r.discount, totalValue: r.totalValue, status: r.status, removedAt: r.removedAt, description: r.description ?? undefined, deliveryTime: r.deliveryTime ?? undefined, createdAt: r.createdAt, updatedAt: r.updatedAt }));
   }
 
   async addToDeal(dealId: string, productId: string, data: DealProductData): Promise<void> {
