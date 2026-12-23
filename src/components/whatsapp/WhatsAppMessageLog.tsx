@@ -671,6 +671,17 @@ export default function WhatsAppMessageLog({
   const parsedLines = parseConversa(description);
   const enrichedLines = mergeWithMedia(parsedLines, mediaMessages);
 
+  // Free-text note (no "[HH:MM] Nome:" header — e.g. a task logged as WhatsApp). parseConversa
+  // drops such text, which left an empty pale box; and the global dark theme forces light text
+  // on this light container, so the note must carry its own dark colour inline.
+  if (enrichedLines.length === 0 && description?.trim()) {
+    return (
+      <p style={{ color: "#111827" }} className="mt-2 whitespace-pre-wrap text-xs leading-relaxed">
+        {description}
+      </p>
+    );
+  }
+
   const totalLines = enrichedLines.length;
   const hasMore = totalLines > previewCount;
   const visibleLines = expanded ? enrichedLines : enrichedLines.slice(0, previewCount);

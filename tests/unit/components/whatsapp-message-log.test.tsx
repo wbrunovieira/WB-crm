@@ -27,4 +27,13 @@ describe("WhatsAppMessageLog — cores do balão", () => {
     );
     expect(bubble?.style.backgroundColor).toBe("#DCF8C6");
   });
+
+  it("mostra anotação livre (sem cabeçalho de conversa) em texto escuro legível", () => {
+    const { container } = render(
+      <WhatsAppMessageLog description={"Acertar as páginas do site com o Bruno Becker"} />,
+    );
+    const note = container.querySelector<HTMLElement>("p");
+    expect(note?.textContent).toContain("Acertar as páginas");
+    expect(note?.style.color).toBe("#111827");
+  });
 });
