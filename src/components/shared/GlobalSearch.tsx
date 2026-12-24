@@ -134,7 +134,7 @@ export function GlobalSearch() {
   return (
     <div ref={caixaRef} className="relative w-full max-w-xs">
       <div className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: "#8a6d9c" }} />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2" style={{ color: "#d4bce2" }} />
         <input
           ref={inputRef}
           type="text"
@@ -142,16 +142,16 @@ export function GlobalSearch() {
           onChange={(e) => setTermo(e.target.value)}
           onKeyDown={teclado}
           onFocus={() => hits.length > 0 && setAberto(true)}
-          placeholder="Buscar lead, cliente ou contato…"
+          placeholder="Buscar lead, contato…"
           aria-label="Buscar lead, cliente ou contato"
-          className="w-full rounded-lg border py-1.5 pl-8 pr-8 text-sm text-white placeholder:text-[#8a6d9c] focus:outline-none focus:ring-1"
-          style={{ backgroundColor: "#2a1533", borderColor: "#4d2b5d" }}
+          className="nav-search h-11 w-full rounded-lg border py-2 pl-10 pr-8 text-[17px] text-white focus:outline-none"
+          style={{ backgroundColor: "#2a1533", borderColor: "#8a5aa0" }}
         />
         {carregando ? (
-          <Loader2 className="absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin" style={{ color: "#8a6d9c" }} />
+          <Loader2 className="absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin" style={{ color: "#d4bce2" }} />
         ) : termo ? (
           <button type="button" onClick={limpar} aria-label="Limpar busca" className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5">
-            <X className="h-4 w-4" style={{ color: "#8a6d9c" }} />
+            <X className="h-4 w-4" style={{ color: "#d4bce2" }} />
           </button>
         ) : null}
       </div>
@@ -162,7 +162,7 @@ export function GlobalSearch() {
           style={{ backgroundColor: "var(--brand-surface)", borderColor: "#4d2b5d" }}
         >
           {hits.length === 0 && !carregando && (
-            <p className="px-3 py-3 text-sm" style={{ color: "#8a6d9c" }}>
+            <p className="px-3 py-3 text-sm" style={{ color: "#d4bce2" }}>
               {parcial ? "Não foi possível buscar agora. Tente de novo." : "Nada encontrado."}
             </p>
           )}

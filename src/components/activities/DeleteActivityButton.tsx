@@ -3,11 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useDeleteActivity } from "@/hooks/activities/use-activities";
 import { toast } from "sonner";
+import { Trash2 } from "lucide-react";
 
 export default function DeleteActivityButton({
   activityId,
+  variant = "icon",
+  onDone,
 }: {
   activityId: string;
+  /** "menu" renders a full-width menu item (used by the activities row menu). */
+  variant?: "icon" | "menu";
+  onDone?: () => void;
 }) {
   const router = useRouter();
   const deleteActivity = useDeleteActivity();
@@ -25,6 +31,7 @@ export default function DeleteActivityButton({
   }
 
   function confirmDelete() {
+    onDone?.();
     toast("Tem certeza que deseja excluir esta atividade?", {
       description: "Esta ação não pode ser desfeita.",
       action: {
@@ -36,6 +43,21 @@ export default function DeleteActivityButton({
         onClick: () => {},
       },
     });
+  }
+
+  if (variant === "menu") {
+    return (
+      <button
+        type="button"
+        role="menuitem"
+        onClick={confirmDelete}
+        disabled={isDeleting}
+        className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] font-medium text-rose-200 transition-colors hover:bg-[rgb(251_113_133/0.16)] focus:bg-[rgb(251_113_133/0.16)] focus:outline-none disabled:opacity-50"
+      >
+        <Trash2 className="h-[18px] w-[18px]" aria-hidden />
+        Excluir atividade
+      </button>
+    );
   }
 
   return (

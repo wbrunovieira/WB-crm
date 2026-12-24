@@ -1,34 +1,20 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { buildHref } from "@/lib/activities-url";
 
 export function ActivitiesSortSelect() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentSort = searchParams.get("sortBy") || "default";
 
-  const handleSortChange = (value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-
-    if (value === "default") {
-      params.delete("sortBy");
-    } else {
-      params.set("sortBy", value);
-    }
-
-    router.push(`/activities?${params.toString()}`);
-  };
-
   return (
-    <div className="flex items-center gap-2">
-      <label htmlFor="sort-select" className="text-sm font-medium text-gray-700">
-        Ordenar por:
-      </label>
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-gray-100">Ordenar por</span>
       <select
-        id="sort-select"
         value={currentSort}
-        onChange={(e) => handleSortChange(e.target.value)}
-        className="rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+        onChange={(e) => router.push(buildHref(searchParams, { sortBy: e.target.value === "default" ? null : e.target.value }))}
+        className="field-ctl h-11 w-full rounded-lg border px-3 text-[15px] text-white"
       >
         <option value="default">Padrão</option>
         <option value="dueDate-asc">Data (Mais antiga)</option>
@@ -37,6 +23,6 @@ export function ActivitiesSortSelect() {
         <option value="created-asc">Criação (Mais antiga)</option>
         <option value="subject">Assunto (A-Z)</option>
       </select>
-    </div>
+    </label>
   );
 }

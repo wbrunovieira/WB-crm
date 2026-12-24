@@ -1,36 +1,32 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Archive } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { buildHref } from "@/lib/activities-url";
 
+/** Switch: include activities of archived leads. */
 export function ShowArchivedToggle() {
   const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const isActive = searchParams.get("showArchived") === "true";
 
-  const handleToggle = () => {
-    const params = new URLSearchParams(searchParams);
-    if (isActive) {
-      params.delete("showArchived");
-    } else {
-      params.set("showArchived", "true");
-    }
-    router.replace(`${pathname}?${params.toString()}`);
-  };
-
   return (
     <button
-      onClick={handleToggle}
-      className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
-        isActive
-          ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-          : "border-gray-300 bg-white text-gray-600 hover:bg-gray-50"
-      }`}
-      title={isActive ? "Ocultar atividades de leads arquivados" : "Mostrar atividades de leads arquivados"}
+      type="button"
+      role="switch"
+      aria-checked={isActive}
+      onClick={() => router.replace(buildHref(searchParams, { showArchived: isActive ? null : "true" }))}
+      className="flex w-full items-center justify-between gap-3 rounded-lg px-1 py-1 text-left text-[15px] text-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--brand-accent-2)"
     >
-      <Archive className="h-4 w-4" />
-      {isActive ? "Arquivados" : "Arquivados"}
+      <span>
+        <span className="block font-medium text-white">Incluir leads arquivados</span>
+        <span className="block text-sm text-gray-300">Mostra atividades de leads que você arquivou</span>
+      </span>
+      <span
+        aria-hidden
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-150 motion-reduce:transition-none ${isActive ? "bg-primary" : "bg-[rgb(255_255_255/0.25)]"}`}
+      >
+        <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-[#ffffff] shadow transition-transform duration-150 motion-reduce:transition-none ${isActive ? "translate-x-5" : ""}`} />
+      </span>
     </button>
   );
 }

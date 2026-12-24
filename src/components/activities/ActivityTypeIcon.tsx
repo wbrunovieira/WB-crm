@@ -1,9 +1,13 @@
+import { cloneElement } from "react";
+
 interface Props {
   type: string;
   className?: string;
+  /** Drop the per-type colour so the icon follows the parent's text colour (dark-theme chips/tiles). */
+  inheritColor?: boolean;
 }
 
-export default function ActivityTypeIcon({ type, className = "h-5 w-5" }: Props) {
+export default function ActivityTypeIcon({ type, className = "h-5 w-5", inheritColor = false }: Props) {
   const base = className;
 
   const icons: Record<string, JSX.Element> = {
@@ -56,5 +60,6 @@ export default function ActivityTypeIcon({ type, className = "h-5 w-5" }: Props)
     ),
   };
 
-  return icons[type] ?? icons.task;
+  const icon = icons[type] ?? icons.task;
+  return inheritColor ? cloneElement(icon, { className: base }) : icon;
 }

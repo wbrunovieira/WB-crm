@@ -170,10 +170,10 @@ export function NotificationBell() {
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="relative p-2 rounded-lg text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
+        className="relative flex h-11 w-11 items-center justify-center rounded-lg text-gray-100 hover:text-white hover:bg-[rgb(255_255_255/0.15)] transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
         aria-label="Notificações"
       >
-        <Bell className="h-5 w-5" />
+        <Bell className="h-[22px] w-[22px]" />
         {unreadCount > 0 && (
           <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white leading-none">
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -212,7 +212,7 @@ export function NotificationBell() {
                 return (
                   <div
                     key={n.id}
-                    className="w-full flex items-start gap-3 px-4 py-3 transition-colors hover:bg-white/5 border-b last:border-b-0"
+                    className="w-full flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[rgb(255_255_255/0.05)] border-b last:border-b-0"
                     style={{ borderColor: "#2a0033" }}
                   >
                     <div className="mt-0.5">{getIcon(n.type)}</div>

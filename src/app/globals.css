@@ -62,9 +62,11 @@
 
 /* Base styles */
 body {
-  font-family: var(--font-geist-sans);
+  font-family: var(--font-ui), var(--font-ui-ext), system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   background-color: var(--brand-bg);
   color: #e5e7eb;
+  font-optical-sizing: auto;
+  font-feature-settings: "cv11", "ss01";
 }
 
 /* Dark theme for cards and forms */
@@ -365,4 +367,71 @@ thead.bg-gray-50 {
 @keyframes scaleIn {
   from { opacity: 0; transform: scale(0.95) translateY(4px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* ─── Header motion + search field ──────────────────────────────────────────
+   Only transform/opacity animate (GPU-friendly, no layout shift). Everything is
+   switched off under prefers-reduced-motion. */
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes menu-item-in {
+  from { opacity: 0; transform: translateY(-3px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes drawer-in {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.animate-menu-in      { animation: menu-in 150ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-menu-item-in { animation: menu-item-in 160ms ease-out both; }
+.animate-drawer-in    { animation: drawer-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-backdrop-in  { animation: backdrop-in 200ms ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-menu-in,
+  .animate-menu-item-in,
+  .animate-drawer-in,
+  .animate-backdrop-in { animation: none; }
+}
+
+/* Header search: brighter border/placeholder than the global form-input defaults
+   (those use !important, so the overrides must too). */
+input.nav-search {
+  border-color: #8a5aa0 !important;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+input.nav-search:hover { border-color: #b58ac8 !important; }
+input.nav-search:focus {
+  border-color: #e2cdf0 !important;
+  box-shadow: 0 0 0 3px rgb(216 180 254 / 0.3);
+}
+input.nav-search::placeholder { color: #d4bce2 !important; }
+@media (prefers-reduced-motion: reduce) {
+  input.nav-search { transition: none; }
+}
+
+/* Shared form control for toolbars/popovers (the global input rule forces border/bg with
+   !important, so the brighter border and focus ring must be !important too). */
+input.field-ctl,
+select.field-ctl {
+  border-color: #8a5aa0 !important;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+input.field-ctl:hover,
+select.field-ctl:hover { border-color: #b58ac8 !important; }
+input.field-ctl:focus,
+select.field-ctl:focus {
+  border-color: #e2cdf0 !important;
+  box-shadow: 0 0 0 3px rgb(216 180 254 / 0.3);
+  outline: none;
+}
+input.field-ctl::placeholder { color: #d4bce2 !important; }
+@media (prefers-reduced-motion: reduce) {
+  input.field-ctl, select.field-ctl { transition: none; }
 }

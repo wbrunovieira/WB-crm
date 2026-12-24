@@ -19,3 +19,18 @@ export function currentPeriod(now: Date = new Date()): (typeof TIME_PERIODS)[num
   if (hour >= 12) return TIME_PERIODS[1];
   return TIME_PERIODS[0];
 }
+
+/** Adds `days` to an ISO "YYYY-MM-DD" (pure calendar arithmetic, no timezone involved). */
+export function addDaysIso(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Monday–Sunday range containing the given ISO date. */
+export function weekRangeIso(iso: string): { from: string; to: string } {
+  const dow = new Date(`${iso}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  const fromOffset = dow === 0 ? -6 : 1 - dow;
+  const from = addDaysIso(iso, fromOffset);
+  return { from, to: addDaysIso(from, 6) };
+}

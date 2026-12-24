@@ -65,10 +65,12 @@ export default function ToggleCompletedButton({
       <button
         onClick={handleToggle}
         disabled={isUpdating}
-        className={`h-6 w-6 flex-shrink-0 rounded-full border-2 transition-all disabled:opacity-50 ${
+        aria-label={completed ? "Reabrir atividade" : "Concluir atividade"}
+        title={completed ? "Reabrir atividade" : "Concluir atividade"}
+        className={`relative h-6 w-6 flex-shrink-0 rounded-full border-2 transition-all after:absolute after:-inset-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--brand-accent-2) disabled:opacity-50 ${
           completed
             ? "border-green-600 bg-green-600 hover:bg-green-700"
-            : "border-gray-300 hover:border-primary"
+            : "border-gray-300 hover:border-purple-200 hover:bg-[rgb(255_255_255/0.12)]"
         }`}
       >
         {completed && (
