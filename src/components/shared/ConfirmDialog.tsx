@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useId, useRef } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
 
 interface ConfirmDialogProps {
@@ -15,8 +15,11 @@ interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
-export function ConfirmDialog({
-  isOpen,
+export function ConfirmDialog({ isOpen, ...props }: ConfirmDialogProps) {
+  return isOpen ? <OpenConfirmDialog {...props} /> : null;
+}
+
+function OpenConfirmDialog({
   title,
   message,
   confirmLabel = "Confirmar",
@@ -25,8 +28,35 @@ export function ConfirmDialog({
   loading = false,
   onConfirm,
   onCancel,
-}: ConfirmDialogProps) {
-  if (!isOpen) return null;
+}: Omit<ConfirmDialogProps, "isOpen">) {
+  const id = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+
+  // Start on the safe button and give the focus back to whoever opened the dialog.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    cancelRef.current?.focus();
+    return () => {
+      if (opener?.isConnected) opener.focus();
+    };
+  }, []);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (!loading) onCancel();
+      return;
+    }
+    if (e.key !== "Tab") return;
+    const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? []);
+    const edge = e.shiftKey ? items[0] : items[items.length - 1];
+    if (items.length === 0 || document.activeElement === edge || document.activeElement === panelRef.current) {
+      e.preventDefault();
+      (e.shiftKey ? items[items.length - 1] : items[0])?.focus();
+    }
+  };
 
   const confirmColors = {
     danger: "bg-red-600 hover:bg-red-700 text-white",
@@ -46,19 +76,29 @@ export function ConfirmDialog({
         className="absolute inset-0 bg-black/50 animate-[fadeIn_150ms_ease-out]"
         onClick={!loading ? onCancel : undefined}
       />
-      <div className="relative z-10 w-full max-w-md rounded-xl bg-white p-6 shadow-2xl animate-[scaleIn_200ms_ease-out]">
+      <div
+        ref={panelRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        aria-describedby={`${id}-message`}
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
+        className="relative z-10 w-full max-w-md rounded-xl bg-white p-6 shadow-2xl animate-[scaleIn_200ms_ease-out]"
+      >
         <div className="flex items-start gap-4">
           <div className={`mt-0.5 ${iconColors[variant]}`}>
             <AlertTriangle className="h-6 w-6" />
           </div>
           <div className="flex-1">
-            <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
-            <p className="mt-2 text-sm text-gray-600">{message}</p>
+            <h3 id={`${id}-title`} className="text-lg font-semibold text-gray-900">{title}</h3>
+            <p id={`${id}-message`} className="mt-2 text-sm text-gray-600">{message}</p>
           </div>
         </div>
 
         <div className="mt-6 flex justify-end gap-3">
           <button
+            ref={cancelRef}
             type="button"
             onClick={onCancel}
             disabled={loading}

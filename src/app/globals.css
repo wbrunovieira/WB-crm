@@ -435,3 +435,30 @@ input.field-ctl::placeholder { color: #d4bce2 !important; }
 @media (prefers-reduced-motion: reduce) {
   input.field-ctl, select.field-ctl { transition: none; }
 }
+
+/* Neutral stage pill on /deals (the global select rule forces the accent border/bg). */
+select.stage-pill {
+  background-color: rgb(255 255 255 / 0.1) !important;
+  border-color: transparent !important;
+  color: #f9fafb !important;
+  transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+select.stage-pill:hover { background-color: rgb(255 255 255 / 0.18) !important; }
+select.stage-pill:focus-visible {
+  outline: 2px solid var(--brand-accent-2);
+  outline-offset: 2px;
+}
+select.stage-pill option, select.stage-pill optgroup { background-color: var(--brand-surface); color: #f9fafb; }
+@media (prefers-reduced-motion: reduce) {
+  select.stage-pill { transition: none; }
+}
+
+/* Month stepper select: borderless inside its segmented frame. */
+select.month-select {
+  background-color: transparent !important;
+  border: 0 !important;
+  color: #fff !important;
+}
+select.month-select:hover { background-color: rgb(255 255 255 / 0.08) !important; }
+select.month-select:focus-visible { outline: 2px solid var(--brand-accent-2); outline-offset: -2px; }
+select.month-select option { background-color: var(--brand-surface); }

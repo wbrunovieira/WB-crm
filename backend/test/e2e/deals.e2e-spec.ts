@@ -167,6 +167,31 @@ describe("Deals API (e2e)", () => {
       expect(res.body[0].title).toBe(BASE_PAYLOAD.title);
     });
 
+    it("inclui a próxima atividade pendente (nextActivity) de cada negócio", async () => {
+      const created = await request(app.getHttpServer())
+        .post("/deals")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ...BASE_PAYLOAD, stageId });
+      const due = new Date("2030-01-15T14:00:00Z");
+      await prisma.activity.createMany({
+        data: [
+          { ownerId, type: "task", subject: "Concluída", completed: true, dealId: created.body.id, dueDate: new Date("2030-01-01T10:00:00Z") },
+          { ownerId, type: "call", subject: "Retorno", dealId: created.body.id, dueDate: due },
+          { ownerId, type: "email", subject: "Depois", dealId: created.body.id, dueDate: new Date("2030-02-01T10:00:00Z") },
+        ],
+      });
+
+      const res = await request(app.getHttpServer())
+        .get("/deals")
+        .set("Authorization", `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      const deal = res.body.find((d: any) => d.id === created.body.id);
+      expect(deal.nextActivity).toMatchObject({ subject: "Retorno", type: "call", dueDate: due.toISOString() });
+      expect(deal.activities).toBeUndefined();
+      await prisma.activity.deleteMany({ where: { dealId: created.body.id } });
+    });
+
     it("filtra por status", async () => {
       await request(app.getHttpServer())
         .post("/deals")

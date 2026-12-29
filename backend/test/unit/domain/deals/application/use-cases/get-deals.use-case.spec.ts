@@ -339,4 +339,18 @@ describe("GetDealsUseCase", () => {
       expect(result.value.deals[1].title).toBe("C");
     }
   });
+
+  it("repassa a próxima atividade pendente de cada negócio (null quando não há)", async () => {
+    repo.items = [makeDeal("d1"), makeDeal("d2")];
+    repo.nextActivities.set("d1", { id: "a1", subject: "Retorno", type: "call", dueDate: null });
+
+    const result = await sut.execute({ requesterId: "user-1", requesterRole: "sdr", filters: { status: "open" } });
+
+    expect(result.isRight()).toBe(true);
+    if (result.isRight()) {
+      const byId = Object.fromEntries(result.value.deals.map((d) => [d.id, d.nextActivity]));
+      expect(byId.d1).toEqual({ id: "a1", subject: "Retorno", type: "call", dueDate: null });
+      expect(byId.d2).toBeNull();
+    }
+  });
 });

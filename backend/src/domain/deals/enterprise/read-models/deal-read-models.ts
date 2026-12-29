@@ -1,3 +1,11 @@
+/** The earliest pending (not completed, failed or skipped) activity of a deal. */
+export interface DealNextActivity {
+  id: string;
+  subject: string;
+  type: string;
+  dueDate: Date | null;
+}
+
 export interface DealSummary {
   id: string;
   ownerId: string;
@@ -26,9 +34,11 @@ export interface DealSummary {
   partner: { id: string; name: string } | null;
   referredByPartner: { id: string; name: string } | null;
   _count: { activities: number; dealProducts: number };
+  /** Next pending activity (null when the deal has none). Lets the list flag deals without a next step. */
+  nextActivity: DealNextActivity | null;
 }
 
-export interface DealDetail extends DealSummary {
+export interface DealDetail extends Omit<DealSummary, "nextActivity"> {
   // Relations
   activities: Array<{
     id: string;

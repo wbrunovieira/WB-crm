@@ -11,6 +11,11 @@ import {
 import type { Deal } from "@/domain/deals/enterprise/entities/deal";
 import type { DealSummary, DealDetail } from "@/domain/deals/enterprise/read-models/deal-read-models";
 import { DealMapper } from "../../mappers/deals/deal.mapper";
+import { DealSummaryMapper, NEXT_ACTIVITY_INCLUDE, type DealSummaryRow } from "../../mappers/deals/deal-summary.mapper";
+
+/** Columns the list may be ordered by. Anything else falls back to the default order
+ *  instead of making Prisma throw (which used to blank the whole list). */
+const SORTABLE_FIELDS = new Set(["value", "title", "createdAt", "updatedAt", "expectedCloseDate", "closedAt"]);
 
 @Injectable()
 export class PrismaDealsRepository extends DealsRepository {
@@ -70,27 +75,31 @@ export class PrismaDealsRepository extends DealsRepository {
       };
     }
 
-    const orderBy: Record<string, string>[] = filters.sortBy
+    const searchWhere = filters.search
+      ? {
+          OR: [
+            { title: { contains: filters.search, mode: "insensitive" as const } },
+            { description: { contains: filters.search, mode: "insensitive" as const } },
+          ],
+        }
+      : {};
+
+    const orderBy: Record<string, string>[] = filters.sortBy && SORTABLE_FIELDS.has(filters.sortBy)
       ? [{ [filters.sortBy]: filters.sortOrder ?? "asc" }]
       : [{ updatedAt: "desc" }];
 
     const rows = await this.prisma.deal.findMany({
       where: {
-        ...ownerFilter,
+        // Each of these may carry its own OR; spreading them together would let the last
+        // one overwrite the ownership filter.
+        AND: [ownerFilter, statusWhere, searchWhere],
         ...valueWhere,
-        ...statusWhere,
         ...(filters.stageId && { stageId: filters.stageId }),
         ...(filters.organizationId && { organizationId: filters.organizationId }),
         ...(filters.contactId && { contactId: filters.contactId }),
         ...(filters.leadId && { leadId: filters.leadId }),
         ...(filters.partnerId && { partnerId: filters.partnerId }),
         ...(filters.referredByPartnerId && { referredByPartnerId: filters.referredByPartnerId }),
-        ...(filters.search && {
-          OR: [
-            { title: { contains: filters.search, mode: "insensitive" } },
-            { description: { contains: filters.search, mode: "insensitive" } },
-          ],
-        }),
       },
       include: {
         owner: { select: { id: true, name: true, email: true } },
@@ -101,40 +110,12 @@ export class PrismaDealsRepository extends DealsRepository {
         partner: { select: { id: true, name: true } },
         referredByPartner: { select: { id: true, name: true } },
         _count: { select: { activities: true, dealProducts: true } },
+        activities: NEXT_ACTIVITY_INCLUDE,
       },
       orderBy,
     });
 
-    return rows.map((row) => {
-      const r = row as any;
-      return {
-        id: r.id,
-        ownerId: r.ownerId,
-        title: r.title,
-        description: r.description,
-        value: r.value,
-        currency: r.currency,
-        status: r.status,
-        closedAt: r.closedAt,
-        stageId: r.stageId,
-        contactId: r.contactId,
-        organizationId: r.organizationId,
-        leadId: r.leadId,
-        partnerId: r.partnerId,
-        referredByPartnerId: r.referredByPartnerId,
-        expectedCloseDate: r.expectedCloseDate,
-        createdAt: r.createdAt,
-        updatedAt: r.updatedAt,
-        owner: r.owner,
-        stage: r.stage,
-        contact: r.contact,
-        organization: r.organization,
-        lead: r.lead,
-        partner: r.partner,
-        referredByPartner: r.referredByPartner,
-        _count: r._count,
-      };
-    });
+    return (rows as unknown as DealSummaryRow[]).map((row) => DealSummaryMapper.toSummary(row));
   }
 
   async findById(id: string, requesterId: string, requesterRole: string): Promise<DealDetail | null> {

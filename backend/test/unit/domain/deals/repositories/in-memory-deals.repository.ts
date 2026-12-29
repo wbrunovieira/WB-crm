@@ -7,7 +7,7 @@ import {
   type DealTechStackRecord,
 } from "@/domain/deals/application/repositories/deals.repository";
 import type { Deal } from "@/domain/deals/enterprise/entities/deal";
-import type { DealSummary, DealDetail } from "@/domain/deals/enterprise/read-models/deal-read-models";
+import type { DealSummary, DealDetail, DealNextActivity } from "@/domain/deals/enterprise/read-models/deal-read-models";
 
 export class InMemoryDealsRepository extends DealsRepository {
   public valueHistory: CreateValueHistoryInput[] = [];
@@ -23,6 +23,8 @@ export class InMemoryDealsRepository extends DealsRepository {
   }
 
   public items: Deal[] = [];
+  /** Next pending activity per deal id (what the Prisma include would return). */
+  public nextActivities = new Map<string, DealNextActivity>();
   public stages: StageData[] = [];
   public stageHistories: CreateStageHistoryInput[] = [];
 
@@ -119,6 +121,7 @@ export class InMemoryDealsRepository extends DealsRepository {
       partner: null,
       referredByPartner: null,
       _count: { activities: 0, dealProducts: 0 },
+      nextActivity: this.nextActivities.get(d.id.toString()) ?? null,
     }));
   }
 
