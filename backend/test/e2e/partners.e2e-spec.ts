@@ -115,6 +115,31 @@ describe("Partners API (e2e)", () => {
       expect(item._count).toHaveProperty("referredLeads");
     });
 
+    it("a busca de um não-admin com parceiro compartilhado não mostra parceiros de outros", async () => {
+      const email = "e2e-partners-other@test.com";
+      await prisma.user.deleteMany({ where: { email } }); // leftovers of an aborted run (cascades)
+      const other = await prisma.user.create({ data: { email, name: "Outro Dono", password: "hashed", role: "sdr" } });
+      try {
+        const make = (name: string) =>
+          prisma.partner.create({ data: { name, partnerType: "consultoria", ownerId: other.id } });
+        const shared = await make("IsolamentoXYZ compartilhado");
+        await make("IsolamentoXYZ privado");
+        await prisma.sharedEntity.create({
+          data: { entityType: "partner", entityId: shared.id, sharedWithUserId: ownerId, sharedByUserId: other.id },
+        });
+
+        const res = await request(app.getHttpServer())
+          .get("/partners?search=IsolamentoXYZ")
+          .set("Authorization", `Bearer ${token}`)
+          .expect(200);
+
+        expect(res.body.map((p: { id: string }) => p.id)).toEqual([shared.id]);
+      } finally {
+        await prisma.partner.deleteMany({ where: { ownerId: other.id } });
+        await prisma.user.delete({ where: { id: other.id } });
+      }
+    });
+
     it("filtra por search no nome", async () => {
       await request(app.getHttpServer())
         .post("/partners")

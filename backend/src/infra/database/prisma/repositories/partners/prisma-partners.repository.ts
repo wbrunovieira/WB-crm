@@ -71,18 +71,22 @@ export class PrismaPartnersRepository extends PartnersRepository {
         : { ownerId: requesterId };
     }
 
+    const searchWhere = filters.search
+      ? {
+          OR: [
+            { name: { contains: filters.search, mode: "insensitive" as const } },
+            { partnerType: { contains: filters.search, mode: "insensitive" as const } },
+            { expertise: { contains: filters.search, mode: "insensitive" as const } },
+            { email: { contains: filters.search, mode: "insensitive" as const } },
+          ],
+        }
+      : {};
+
     const rows = await this.prisma.partner.findMany({
       where: {
-        ...ownerFilter,
+        // Both may carry an OR; spreading them would let the search overwrite the ownership filter.
+        AND: [ownerFilter, searchWhere],
         ...(filters.status && { partnerStatus: filters.status }),
-        ...(filters.search && {
-          OR: [
-            { name: { contains: filters.search, mode: "insensitive" } },
-            { partnerType: { contains: filters.search, mode: "insensitive" } },
-            { expertise: { contains: filters.search, mode: "insensitive" } },
-            { email: { contains: filters.search, mode: "insensitive" } },
-          ],
-        }),
       },
       include: {
         owner: { select: { id: true, name: true, email: true } },
