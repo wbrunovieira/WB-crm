@@ -7,6 +7,7 @@ let cancelCalls: unknown[];
 let sendNowCalls: unknown[];
 let cancelResult: ReturnType<typeof right> | ReturnType<typeof left>;
 let sendNowResult: ReturnType<typeof right> | ReturnType<typeof left>;
+let listResult: ReturnType<typeof right> | ReturnType<typeof left>;
 let controller: EmailController;
 
 function build() {
@@ -14,6 +15,7 @@ function build() {
   sendNowCalls = [];
   cancelResult = right({ id: "s1" });
   sendNowResult = right({ id: "s1" });
+  listResult = right({ items: [] });
   const cancelScheduledEmail = {
     execute: async (input: unknown) => { cancelCalls.push(input); return cancelResult; },
   };
@@ -25,10 +27,10 @@ function build() {
     null as never, // scheduleEmail
     cancelScheduledEmail as never,
     sendScheduledEmailNow as never,
-    null as never, // listScheduledEmails
+    { execute: async () => listResult } as never, // listScheduledEmails
     null as never, null as never, null as never, null as never, null as never,
     null as never, null as never, null as never, null as never, null as never,
-    null as never, null as never, null as never,
+    null as never, null as never, null as never, null as never, null as never,
   );
 }
 
@@ -74,5 +76,17 @@ describe("EmailController — cancel scheduled by activity", () => {
   it("maps 'Não autorizado' to Forbidden", async () => {
     cancelResult = left(new Error("Não autorizado"));
     await expect(controller.cancelScheduledByActivity("x", user)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
+
+describe("EmailController — list scheduled", () => {
+  it("returns the pending scheduled emails", async () => {
+    listResult = right({ items: [{ id: "s1" }] });
+    await expect(controller.listScheduled(user)).resolves.toEqual({ items: [{ id: "s1" }] });
+  });
+
+  it("maps a failure to BadRequest instead of returning an empty body", async () => {
+    listResult = left(new Error("Falha ao listar"));
+    await expect(controller.listScheduled(user)).rejects.toBeInstanceOf(BadRequestException);
   });
 });

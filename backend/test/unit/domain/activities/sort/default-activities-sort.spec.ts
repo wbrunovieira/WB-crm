@@ -24,6 +24,7 @@ const BASE: Omit<ActivitySummary, "id" | "dueDate" | "completed" | "lead"> = {
   partnerId: null,
   callContactType: null,
   meetingNoShow: false,
+  visitOrigin: null,
   photoKey: null,
   gotoCallId: null,
   gotoCallOutcome: null,
@@ -61,6 +62,20 @@ function act(
     completed,
     lead: null,
     ...overrides,
+  };
+}
+
+function lead(id: string, businessName: string, starRating: number): NonNullable<ActivitySummary["lead"]> {
+  return {
+    id,
+    businessName,
+    isArchived: false,
+    starRating,
+    latitude: null,
+    longitude: null,
+    segment: null,
+    city: null,
+    state: null,
   };
 }
 
@@ -105,9 +120,9 @@ describe("sortActivitiesDefaultOrder", () => {
 
   it("within the same day and same completion status — sorts by star rating desc then dueDate asc", () => {
     const activities = [
-      act("low",  "2026-05-05T08:00:00Z", false, { lead: { id: "l1", businessName: "Low",  isArchived: false, starRating: 2 } }),
-      act("high", "2026-05-05T08:00:00Z", false, { lead: { id: "l2", businessName: "High", isArchived: false, starRating: 5 } }),
-      act("mid",  "2026-05-05T08:00:00Z", false, { lead: { id: "l3", businessName: "Mid",  isArchived: false, starRating: 3 } }),
+      act("low",  "2026-05-05T08:00:00Z", false, { lead: lead("l1", "Low", 2) }),
+      act("high", "2026-05-05T08:00:00Z", false, { lead: lead("l2", "High", 5) }),
+      act("mid",  "2026-05-05T08:00:00Z", false, { lead: lead("l3", "Mid", 3) }),
     ];
 
     const result = sortActivitiesDefaultOrder(activities);
@@ -162,8 +177,8 @@ describe("sortActivitiesDefaultOrder", () => {
 
   it("a lead already attempted today sinks its pending activity below not-yet-attempted leads (same day)", () => {
     const activities = [
-      act("p-attempted", "2026-05-05T08:00:00Z", false, { leadId: "L1", lead: { id: "L1", businessName: "Attempted", isArchived: false, starRating: 0 } }),
-      act("p-fresh",     "2026-05-05T09:00:00Z", false, { leadId: "L2", lead: { id: "L2", businessName: "Fresh", isArchived: false, starRating: 0 } }),
+      act("p-attempted", "2026-05-05T08:00:00Z", false, { leadId: "L1", lead: lead("L1", "Attempted", 0) }),
+      act("p-fresh",     "2026-05-05T09:00:00Z", false, { leadId: "L2", lead: lead("L2", "Fresh", 0) }),
     ];
     const attemptedToday = new Set<string>(["L1"]);
 
@@ -178,8 +193,8 @@ describe("sortActivitiesDefaultOrder", () => {
     // The overdue task must drop below a not-yet-attempted lead's task of today,
     // overriding day grouping.
     const activities = [
-      act("petrus-lig1", "2026-06-15T08:00:00Z", false, { leadId: "PETRUS", lead: { id: "PETRUS", businessName: "Clínica Petrus", isArchived: false, starRating: 0 } }),
-      act("fresh-today", "2026-06-16T08:00:00Z", false, { leadId: "FRESH",  lead: { id: "FRESH",  businessName: "Fresh", isArchived: false, starRating: 0 } }),
+      act("petrus-lig1", "2026-06-15T08:00:00Z", false, { leadId: "PETRUS", lead: lead("PETRUS", "Clínica Petrus", 0) }),
+      act("fresh-today", "2026-06-16T08:00:00Z", false, { leadId: "FRESH",  lead: lead("FRESH", "Fresh", 0) }),
     ];
     const attemptedToday = new Set<string>(["PETRUS"]); // called Petrus today
 
@@ -191,8 +206,8 @@ describe("sortActivitiesDefaultOrder", () => {
 
   it("a lead NOT attempted today keeps normal day order", () => {
     const activities = [
-      act("overdue", "2026-06-15T08:00:00Z", false, { leadId: "L1", lead: { id: "L1", businessName: "L1", isArchived: false, starRating: 0 } }),
-      act("today",   "2026-06-16T08:00:00Z", false, { leadId: "L2", lead: { id: "L2", businessName: "L2", isArchived: false, starRating: 0 } }),
+      act("overdue", "2026-06-15T08:00:00Z", false, { leadId: "L1", lead: lead("L1", "L1", 0) }),
+      act("today",   "2026-06-16T08:00:00Z", false, { leadId: "L2", lead: lead("L2", "L2", 0) }),
     ];
     const attemptedToday = new Set<string>(); // nobody attempted
 
@@ -204,8 +219,8 @@ describe("sortActivitiesDefaultOrder", () => {
 
   it("attempted-today rule takes precedence over star rating", () => {
     const activities = [
-      act("p-high-attempted", "2026-05-05T08:00:00Z", false, { leadId: "H", lead: { id: "H", businessName: "High", isArchived: false, starRating: 5 } }),
-      act("p-low-fresh",      "2026-05-05T09:00:00Z", false, { leadId: "L", lead: { id: "L", businessName: "Low",  isArchived: false, starRating: 1 } }),
+      act("p-high-attempted", "2026-05-05T08:00:00Z", false, { leadId: "H", lead: lead("H", "High", 5) }),
+      act("p-low-fresh",      "2026-05-05T09:00:00Z", false, { leadId: "L", lead: lead("L", "Low", 1) }),
     ];
     const attemptedToday = new Set<string>(["H"]);
 
@@ -218,9 +233,9 @@ describe("sortActivitiesDefaultOrder", () => {
   it("falls back to deriving attempted leads from completed calls in the list", () => {
     // "Todas" view: completed call present in the list, no external set passed.
     const activities = [
-      act("p-attempted", "2026-05-05T08:00:00Z", false, { leadId: "L1", lead: { id: "L1", businessName: "Attempted", isArchived: false, starRating: 0 } }),
+      act("p-attempted", "2026-05-05T08:00:00Z", false, { leadId: "L1", lead: lead("L1", "Attempted", 0) }),
       act("c-call",      "2026-05-05T10:00:00Z", true,  { leadId: "L1", type: "call", gotoCallId: "g1", completedAt: new Date("2026-05-05T10:00:00Z") }),
-      act("p-fresh",     "2026-05-05T09:00:00Z", false, { leadId: "L2", lead: { id: "L2", businessName: "Fresh", isArchived: false, starRating: 0 } }),
+      act("p-fresh",     "2026-05-05T09:00:00Z", false, { leadId: "L2", lead: lead("L2", "Fresh", 0) }),
     ];
 
     const result = sortActivitiesDefaultOrder(activities); // no external set

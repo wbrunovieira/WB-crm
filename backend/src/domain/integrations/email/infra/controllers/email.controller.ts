@@ -175,6 +175,7 @@ export class EmailController {
   @ApiOperation({ summary: "List the current user's pending scheduled emails" })
   async listScheduled(@CurrentUser() user: AuthenticatedUser) {
     const result = await this.listScheduledEmails.execute(user.id);
+    if (result.isLeft()) throw new BadRequestException(result.value.message);
     return { items: result.value.items };
   }
 

@@ -54,7 +54,9 @@ beforeEach(() => {
       sincronizados.push(deal);
     },
   };
-  sut = new UpdateDealUseCase(repo, { validate: async () => right(undefined) } as never, syncFake as never);
+  sut = new UpdateDealUseCase(repo, { validate: async () => right(undefined) } as never, syncFake as never, {
+    execute: async () => null,
+  } as never);
 });
 
 describe("UpdateDealUseCase — histórico de valor", () => {

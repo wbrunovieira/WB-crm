@@ -22,7 +22,7 @@ beforeEach(() => {
     null as never, // listScheduledEmails
     null as never, null as never, null as never, null as never, null as never,
     null as never, null as never, null as never, null as never, null as never,
-    null as never, null as never, null as never,
+    null as never, null as never, null as never, null as never, null as never,
   );
 });
 

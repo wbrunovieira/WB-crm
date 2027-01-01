@@ -27,7 +27,7 @@ class FakeCalendar extends GoogleCalendarPort {
     return { googleEventId: "evt-notif-e2e", meetLink: "https://meet.google.com/notif-e2e", attendees: [] };
   }
   async cancelEvent() {}
-  async updateEvent() {}
+  async updateEvent() { return { attendees: [] }; }
 }
 
 class FakeGmail extends GmailPort {

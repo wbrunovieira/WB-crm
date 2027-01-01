@@ -46,8 +46,13 @@ describe("Deals Use Cases", () => {
     getList = new GetDealsUseCase(repo);
     getById = new GetDealByIdUseCase(repo);
     create = new CreateDealUseCase(repo, partnerOwnership);
-    // O sync com o financeiro é efeito colateral e não participa destes casos.
-    update = new UpdateDealUseCase(repo, partnerOwnership, { execute: async () => {} } as never);
+    // O sync com o financeiro e a conversão do lead são efeitos colaterais e não participam destes casos.
+    update = new UpdateDealUseCase(
+      repo,
+      partnerOwnership,
+      { execute: async () => {} } as never,
+      { execute: async () => null } as never,
+    );
     deleteDeal = new DeleteDealUseCase(repo);
     updateStage = new UpdateDealStageUseCase(repo);
   });

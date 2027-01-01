@@ -33,7 +33,7 @@ async function criarNegocio(
       currency: "BRL",
       status: props.status ?? "open",
       stageId: "stage-1",
-      leadId: props.leadId === undefined ? "lead-1" : props.leadId,
+      leadId: props.leadId === undefined ? "lead-1" : (props.leadId ?? undefined),
       organizationId: props.organizationId ?? undefined,
     },
     new UniqueEntityID("deal-1"),
