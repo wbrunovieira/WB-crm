@@ -194,6 +194,40 @@ describe("GoToTokenService", () => {
     expect(token).toBe("new-access-token");
   });
 
+  // Production outages of 02/12, 14/12 and 23/12/2026: each deploy restarted the container with
+  // the July refresh token from the env file, and it was sent instead of the current one in the DB.
+  it("após reiniciar, renova com o refresh token do DB e não com o antigo do env", async () => {
+    process.env.GOTO_ACCESS_TOKEN = "july-access";
+    process.env.GOTO_REFRESH_TOKEN = "july-refresh";
+    process.env.GOTO_TOKEN_EXPIRES_AT = String(Date.now() - 170 * 24 * 3600 * 1000);
+    fakeOAuth.stored = {
+      accessToken: "db-access",
+      refreshToken: "db-refresh",
+      expiresAt: Date.now() - 1000,
+    };
+    const refresh = vi.spyOn(goToApi, "refreshToken");
+
+    await service.getValidAccessToken();
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledWith("db-refresh");
+  });
+
+  it("mantém o refresh token do env quando o do DB é mais antigo", async () => {
+    process.env.GOTO_REFRESH_TOKEN = "env-refresh";
+    process.env.GOTO_TOKEN_EXPIRES_AT = String(Date.now() - 1000);
+    fakeOAuth.stored = {
+      accessToken: "db-access",
+      refreshToken: "older-db-refresh",
+      expiresAt: Date.now() - 24 * 3600 * 1000,
+    };
+    const refresh = vi.spyOn(goToApi, "refreshToken");
+
+    await service.getValidAccessToken();
+
+    expect(refresh).toHaveBeenCalledWith("env-refresh");
+  });
+
   // ── Novo: lock in-process (sem refreshes concorrentes) ───────────────────
 
   it("chamadas concorrentes disparam apenas um refresh", async () => {

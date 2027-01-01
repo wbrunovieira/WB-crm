@@ -27,10 +27,13 @@ export class GoToTokenService extends GoToTokenPort {
     if (dbTokens) {
       const dbExpiresAt = dbTokens.expiresAt;
       const envExpiresAt = parseInt(process.env.GOTO_TOKEN_EXPIRES_AT ?? "0", 10);
-      // Use DB access token when it's fresher
+      // The fresher source wins as a whole. After a restart the env holds whatever the env file
+      // had (possibly months old); keeping its refresh token next to the DB access token made the
+      // next refresh fail with "Invalid Token" about an hour after every deploy.
       if (dbExpiresAt > envExpiresAt) {
         process.env.GOTO_ACCESS_TOKEN = dbTokens.accessToken;
         process.env.GOTO_TOKEN_EXPIRES_AT = String(dbExpiresAt);
+        if (dbTokens.refreshToken) process.env.GOTO_REFRESH_TOKEN = dbTokens.refreshToken;
       }
       // Always pull refresh token from DB if env doesn't have one
       if (dbTokens.refreshToken && !process.env.GOTO_REFRESH_TOKEN) {
