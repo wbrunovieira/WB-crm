@@ -390,6 +390,78 @@ describe("ProcessIncomingEmailUseCase — bounce detection", () => {
   });
 });
 
+// ── Tests: NDR formats seen in production ──────────────────────────────────────
+
+describe("ProcessIncomingEmailUseCase — bounce NDR formats", () => {
+  async function expectBounced(email: string, message: Partial<GmailMessage>) {
+    campaigns.byOwner[OWNER_ID] = ["camp-1"];
+    const r = makeRecipient("rec-1", "camp-1", email, "COMPLETED");
+    recipients.items.push(r);
+
+    const result = await useCase.execute(makeMessage({ bodyHtml: "", ...message }), OWNER_ID);
+
+    expect(result.unwrap().bounced).toBe(true);
+    expect(r.status).toBe("BOUNCED");
+    expect(suppressions.saved).toEqual([expect.objectContaining({ email, reason: "bounced" })]);
+  }
+
+  it("suppresses a Gmail PT-BR 'Mensagem bloqueada' bounce", async () => {
+    await expectBounced("ines@blocked.example", {
+      from: "Mail Delivery Subsystem <mailer-daemon@googlemail.com>",
+      subject: "Delivery Status Notification (Failure)",
+      bodyText:
+        "** Mensagem bloqueada **\n\nSua mensagem foi bloqueada por ines@blocked.example. Consulte os detalhes técnicos abaixo para mais informações.\n\n" +
+        "A resposta do servidor remoto foi:\n550 5.4.1 Recipient address rejected: Access denied.",
+    });
+  });
+
+  it("suppresses a Gmail EN 'Message blocked' bounce", async () => {
+    await expectBounced("sales@blocked.example", {
+      from: "Mail Delivery Subsystem <mailer-daemon@googlemail.com>",
+      subject: "Delivery Status Notification (Failure)",
+      bodyText: "Message blocked\n\nYour message to sales@blocked.example has been blocked. See technical details below for more information.",
+    });
+  });
+
+  it("suppresses an Exim/cPanel 'address(es) failed' bounce", async () => {
+    await expectBounced("shop@cpanel.example", {
+      from: "Mail Delivery System <Mailer-Daemon@cpp126.webserver.example>",
+      subject: "Mail delivery failed: returning message to sender",
+      bodyText:
+        "A message that you sent could not be delivered to one or more of its\nrecipients. This is a permanent error. The following address(es) failed:\n\n" +
+        "  shop@cpanel.example\n    LMTP error after RCPT TO:<shop@cpanel.example>: 550 5.1.1 <shop@cpanel.example> User doesn't exist",
+    });
+  });
+
+  it("suppresses the address we sent to, not the forward target, on an Exim forwarding bounce", async () => {
+    await expectBounced("info@forwarder.example", {
+      from: "Mail Delivery System <Mailer-Daemon@servidor.example>",
+      subject: "Mail delivery failed: returning message to sender",
+      bodyText:
+        "This is a permanent error. The following address(es) failed:\n\n  online@forwarder.example\n" +
+        "    (ultimately generated from info@forwarder.example)\n    Unrouteable address",
+    });
+  });
+
+  it("suppresses a Postfix 'This is the mail system at host' bounce", async () => {
+    await expectBounced("info@postfix.example", {
+      from: "MAILER-DAEMON@in4.cleanmx.example",
+      subject: "Undelivered Mail Returned to Sender",
+      bodyText:
+        "This is the mail system at host in4.cleanmx.example.\n\nI'm sorry to have to inform you that your message could not\nbe delivered to one or more recipients.\n\n" +
+        "                   The mail system\n\n<info@postfix.example>: host mail.postfix.example[192.0.2.1] said: 550 No such\n    recipient here (in reply to RCPT TO command)",
+    });
+  });
+
+  it("suppresses a 'was automatically rejected' bounce", async () => {
+    await expectBounced("info@quota.example", {
+      from: "Mail Delivery Subsystem <postmaster@quota.example>",
+      subject: "Rejected: Feliz Natal",
+      bodyText: "Your message to <info@quota.example> was automatically rejected:\nQuota exceeded (mailbox for user is full)",
+    });
+  });
+});
+
 // ── Tests: transient delay (Correction B) ──────────────────────────────────────
 
 describe("ProcessIncomingEmailUseCase — transient delay", () => {

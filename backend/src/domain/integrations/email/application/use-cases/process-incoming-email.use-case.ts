@@ -449,7 +449,13 @@ export class ProcessIncomingEmailUseCase {
   private extractBouncedEmail(body: string | undefined): string | undefined {
     if (!body) return undefined;
     // Strip HTML tags so regex works on both text/plain and text/html bodies
-    const bodyText = body.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+    // Addresses in angle brackets ("<user@domain>") are unwrapped first, otherwise
+    // the tag stripping would erase them as if they were HTML.
+    const bodyText = body
+      .replace(/<([^\s<>@]+@[^\s<>@]+)>/g, " $1 ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/\s+/g, " ");
 
     const emailPattern = "[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}";
 
@@ -484,13 +490,34 @@ export class ProcessIncomingEmailUseCase {
     const entregaPara = bodyText.match(new RegExp(`entrega da mensagem para\\s+(${emailPattern})`, "i"));
     if (entregaPara) return entregaPara[1].toLowerCase();
 
+    // Exim forwarding: the failed address is the forward target; the one we sent to
+    // comes in "(ultimately generated from email@domain)" / "(generated from ...)"
+    const forwardedFrom = bodyText.match(new RegExp(`generated from\\s+(${emailPattern})`, "i"));
+    if (forwardedFrom) return forwardedFrom[1].toLowerCase();
+
     // cPanel/Exim: "The following address(es) failed: email@domain"
-    const cpanelFailed = bodyText.match(new RegExp(`address(?:es)?\\s+failed[:\\s]+(${emailPattern})`, "i"));
+    const cpanelFailed = bodyText.match(new RegExp(`address(?:es|\\(es\\))?\\s+failed[:\\s]+(${emailPattern})`, "i"));
     if (cpanelFailed) return cpanelFailed[1].toLowerCase();
 
     // Proofpoint: "permanent fatal errors ----- <email@domain" or "fatal errors ... email@domain"
     const proofpoint = bodyText.match(new RegExp(`fatal errors.*?-*\\s*<?(${emailPattern})`, "i"));
     if (proofpoint) return proofpoint[1].toLowerCase();
+
+    // Gmail PT-BR blocked: "Sua mensagem foi bloqueada por email@domain"
+    const bloqueada = bodyText.match(new RegExp(`mensagem foi bloqueada por\\s+(${emailPattern})`, "i"));
+    if (bloqueada) return bloqueada[1].toLowerCase();
+
+    // Gmail EN blocked: "Your message to email@domain has been blocked"
+    const blocked = bodyText.match(new RegExp(`message to\\s+(${emailPattern})\\s+has been blocked`, "i"));
+    if (blocked) return blocked[1].toLowerCase();
+
+    // Postfix: "The mail system <email@domain>: host ... said: 550 ..."
+    const postfix = bodyText.match(new RegExp(`the mail system\\s+(${emailPattern})\\s*:`, "i"));
+    if (postfix) return postfix[1].toLowerCase();
+
+    // Dovecot/Sieve: "Your message to <email@domain> was automatically rejected"
+    const rejected = bodyText.match(new RegExp(`message to\\s+(${emailPattern})\\s+was automatically rejected`, "i"));
+    if (rejected) return rejected[1].toLowerCase();
 
     // Generic catch-all: "failed ... to/recipient(s): email@domain"
     const failedTo = bodyText.match(new RegExp(`failed.*?(?:to|recipients?)[:\\s]+(${emailPattern})`, "i"));
